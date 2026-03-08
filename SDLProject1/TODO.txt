@@ -1,0 +1,19 @@
+To do:
+1. Make level 1-3
+2. Add special enemy attacks (done)
+3. Give the Death Stalker its own sounds (done)
+4. Add new enemies (Rockapiller Youth, The Flying Death)
+5. Add upward attack (Downwards attacks are a special ability given by or protected by a boss) (done)
+6. Add areas (Abandoned Mines, Pseudozone, Tranquil Cliffs, Grassy Highlands, Shady Edges)
+7. Add blessings (Map Teller, Strength, Health, Jump, Speed, Endurance)
+8. Add synergies (Strength and Speed, Health and Endurance)
+9. Add bosses (The Shafted Beast (Abandoned Mines), The Fake Intruder (Pseudozone), The Moss Monstrousity (Grassy Highlands))
+10. Add inventory
+11. Add NPCs
+12. Add combat skills
+13. Add boss rewards (Ultra Pickaxe (Shafted Beast), Corrupted Storm (Fake Intruder), Moss Master's Blessing (Moss Monstrousity))
+14. Fix all memory leaks
+15. Introduce lore
+16. Make cutscenes
+17. Make follow threshold work for enemies (done)
+18. Enjoy the game for a little bit

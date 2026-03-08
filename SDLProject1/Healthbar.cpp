@@ -1,0 +1,30 @@
+#include <SDL3/SDL.h>
+#include <SDL3_image/SDL_image.h>
+#include "HealthBar.h"
+#include "Lerp.h"
+#include <iostream>
+#include <stdio.h>
+#include "GlobalVariables.h"
+
+SDL_Texture* MainHealthBar = nullptr;
+SDL_Texture* SecondaryHealthBar = nullptr;
+
+SDL_FRect srcRectMain = { 0, 0, 0, 0 };
+SDL_FRect destRectMain = { 0, 0, 0, 0 };
+
+
+void Healthbar::Setup(int Health, const int MaxHealth, SDL_Renderer* renderer) {
+	MainHealthBar = IMG_LoadTexture(renderer, "assets/HealthBarMain.png");
+	SecondaryHealthBar = IMG_LoadTexture(renderer, "assets/HealthBarSecondary.png");
+}
+
+void Healthbar::Update(int Health, const int MaxHealth, SDL_Renderer* renderer) {
+	float health_percentage = (float)Health / MaxHealth;
+	int current_fill_width = (int)(200.0f * ((float)Health / MaxHealth));
+	srcRectMain.y = 0;
+	srcRectMain.x = 50;
+	srcRectMain.w = current_fill_width;
+	srcRectMain.h = 50;
+
+	destRectMain = {50, 50, (float)current_fill_width, 50};
+}
