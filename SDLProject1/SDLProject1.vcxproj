@@ -146,6 +146,7 @@
     <ClCompile Include="Healthbar.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="Player.cpp" />
+    <ClCompile Include="PPaths.cpp" />
     <ClCompile Include="SoundHandler.cpp" />
     <ClCompile Include="TinCoin.cpp" />
   </ItemGroup>
@@ -158,6 +159,7 @@
     <ClInclude Include="LevelDatas.h" />
     <ClInclude Include="PlatformManager.h" />
     <ClInclude Include="Player.h" />
+    <ClInclude Include="PPaths.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="SoundHandlerHeader.h" />
     <ClInclude Include="Tin_Coin.h" />

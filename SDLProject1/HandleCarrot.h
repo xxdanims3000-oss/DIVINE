@@ -59,7 +59,7 @@ public:
 	bool DoesKnockback = false;
 	bool Alive = true;
 	bool isDead = false;
-	int Health = 100;
+	float Health = 100;
 	int velocityX = 0;
 	SDL_Texture* enemyCurrentLoadedSurface;
 	SDL_FRect enemySrc;

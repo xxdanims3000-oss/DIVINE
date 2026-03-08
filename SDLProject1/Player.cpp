@@ -15,6 +15,7 @@
 #include "GameHandler.h"
 #include "SoundHandlerHeader.h"
 #include <SDL3_ttf/SDL_ttf.h>
+#include "PPaths.h"
 #pragma endregion
 
 #pragma region VARIABLES & CONTAINERS
@@ -23,6 +24,7 @@ Enemy carrot;
 Healthbar healthBar;
 GameHandler game;
 Player mainPlayer;
+PPaths pPaths;
 // Movement
 float speed = 0.1f;
 int maxSpeed = 1;
@@ -67,7 +69,7 @@ int PKnockbackDuration = 10;
 bool AlreadyHit = false;
 int CarrotAttackCooldown = 3;
 std::string attackType;
-int damage = 1;
+float damage = 1.0f;
 // Misc
 int Money = 0;
 #pragma endregion
@@ -106,12 +108,21 @@ void Player::takeDamage(int damage) {
 #pragma endregion
 
 #pragma region HANDLE INPUT
-void Player::handleInput(Player player, SDL_Renderer* renderer, int money, int health) {
+void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int health, int path, int progress) {
 #pragma region PLAYER VARIBLES AND DEFINITIONS
 	Player::quit = false;
 	Player::Attacking = false;
-	MaxHealth = 100;
 	PlayerHealth = health;
+
+	pPaths.setPath(path, progress, *this);
+	path = pPaths.getPath();
+	progress = pPaths.getProgress();
+	MaxHealth = 100 * healthMultiplier;
+	if (PlayerHealth > MaxHealth) {
+		PlayerHealth = MaxHealth;
+	}
+	damage *= attackMultiplier;
+	std::cout << "New hp multiplier: " << healthMultiplier << " New attack multiplier: " << attackMultiplier << " New health: " << MaxHealth << " New attack force: " << damage << std::endl;
 
 	mainPlayer = player;
 
@@ -788,8 +799,8 @@ void Player::handleInput(Player player, SDL_Renderer* renderer, int money, int h
 		}
 
 		moneyText = SDL_CreateTextureFromSurface(renderer, moneySurf);
-
 		SDL_DestroySurface(moneySurf);
+		moneySurf = nullptr;
 
 		SDL_FRect TextRect;
 		TextRect.y = 110;
@@ -816,7 +827,7 @@ void Player::handleInput(Player player, SDL_Renderer* renderer, int money, int h
 	}
 #pragma endregion
 #pragma region CLEANUP
-	game.RelieveTextures(renderer, Money, PlayerHealth);
+	game.RelieveTextures(renderer, Money, PlayerHealth, path, progress);
 	currentLoadedSurface = nullptr;
 	SDL_DestroyTexture(loadedTextureLeft);
 	loadedTextureLeft = nullptr;

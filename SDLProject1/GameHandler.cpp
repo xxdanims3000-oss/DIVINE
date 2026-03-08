@@ -43,6 +43,9 @@ int loadTimer = 0;
 bool doneTransitioningY;
 bool playerLanded;
 
+int yChecks = 0;
+int maxYChecks = 40;
+
 int mapX = 1;
 int mapY = 1;
 
@@ -171,7 +174,6 @@ void GameHandler::addFRectToDebug(SDL_FRect frect) {
 
 
 std::tuple<std::string, int, int, int> getEnemyInfo(int enemyIndex) {
-	SDL_Log("enemy index: %d", enemyIndex);
 	for (int i = 0; i < all_levels.size(); i++) {
 		if (std::make_pair(mapX, mapY) == std::make_pair(all_levels[i].levelX, all_levels[i].levelY)) {
 			for (int i2 = 0; i2 < all_levels[i].ed.enemy_ids.size(); i2++) {
@@ -216,6 +218,194 @@ SDL_Texture* getVignetteIntensity() {
 void GameHandler::toggleYTrans() {
 	playerLanded = true;
 }
+#pragma endregion
+
+#pragma region SAVING
+void saveGame(int money, int health, int path, int progress) {
+	std::ofstream saveFile("saves.txt");
+
+	saveFile << mapX << std::endl;
+	saveFile << mapY << std::endl;
+	if (health > 0) {
+		saveFile << money << std::endl;
+	}
+	else {
+		saveFile << "0" << std::endl;
+	}
+	saveFile << health << std::endl;
+	saveFile << path << std::endl;
+	saveFile << progress;
+
+	saveFile.close();
+}
+
+std::tuple<int, int, int, int> loadGame() {
+	std::ifstream readFile("saves.txt");
+
+	std::string line;
+
+	int index = 0;
+
+	int x;
+	int y;
+	int money;
+	int health;
+	int path;
+	int progress;
+
+	if (readFile.is_open()) {
+		while (std::getline(readFile, line)) {
+			switch (index) {
+			case 0:
+				if (line != "") {
+					x = std::stoi(line);
+				}
+				else {
+					x = 1;
+				}
+				break;
+			case 1:
+				if (line != "") {
+					y = std::stoi(line);
+				}
+				else {
+					y = 1;
+				}
+				break;
+			case 2:
+				if (line != "") {
+					money = std::stoi(line);
+				}
+				else {
+					money = 0;
+				}
+				break;
+			case 3:
+				if (line != "") {
+					health = std::stoi(line);
+					if (health <= 0) {
+						health = 100;
+					}
+				}
+				else {
+					health = 100;
+				}
+				break;
+			case 4:
+				if (line != "") {
+					path = std::stoi(line);
+				}
+				else {
+					path = -1;
+				}
+				break;
+			case 5:
+				if (line != "") {
+					progress = std::stoi(line);
+				}
+				else {
+					progress = -1;
+				}
+			}
+			index++;
+		}
+	}
+	else {
+		x = 1;
+		y = 1;
+		money = 0;
+		health = 100;
+	}
+	mapX = x;
+	mapY = y;
+	readFile.close();
+	return std::make_tuple(money, health, path, progress);
+}
+#pragma endregion
+
+#pragma region INSTANCING
+
+void GameHandler::cleanValues() {
+	CanUpdate = false;
+	doneTransitioningY = false;
+	levelLoading = true;
+	playerLanded = false;
+	loadTimer = 0;
+	yChecks = 0;
+	cameraYOffset = 0.0f;
+	cameraXOffset = 0.0f;
+	LevelExitBottom = 0;
+	LevelExitTop = 0;
+	RightEdgeX = 0;
+	RightEdgeY = 0;
+	LeftEdgeX = 0;
+	LeftEdgeY = 0;
+	NUMBER_OF_ENTITIES = 0;
+	enemyCount = 0;
+	ScrollingLevelYMaxxed = false;
+	previousIndexEnemy = -1;
+	previousIndexDecor = -1;
+	for (size_t i = 0; i < enemies.size(); ) {
+		enemies[i].enemy->cleanup();
+		delete enemies[i].enemy;
+		enemies.erase(enemies.begin() + i);
+	}
+}
+
+void setValuesOnStart(SDL_Renderer* renderer) {
+	vignette1 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_1.png");
+	vignette2 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_2.png");
+	vignette3 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_3.png");
+	decorindex.insert({ 1, {IMG_LoadTexture(renderer, "assets/decoration/open/Crystal1.png"), IMG_LoadTexture(renderer, "assets/decoration/open/breakables/Crystal1_Broken.png"), 100, 100, 0, 35} });
+	LevelData ld;
+	for (auto& data : all_levels) {
+		if (std::make_pair(mapX, mapY) == std::make_pair(data.levelX, data.levelY)) {
+			maxYChecks = data.maxYChecks;
+		}
+	}
+	for (int i = 0; i < NUMBER_OF_ENTITIES; ++i) {
+		if (enemies[i].enemy == nullptr) {
+			continue;
+		}
+		enemies[i].enemy->carrotX = enemies[i].enemyX;
+		enemies[i].enemy->carrotY = enemies[i].enemyY;
+		enemies[i].enemy->Alive = true;
+		enemies[i].enemy->SetUp(renderer, enemies[i].enemyID);
+	}
+	enemyCount = NUMBER_OF_ENTITIES;
+	CanUpdate = true;
+	return;
+}
+
+void GameHandler::setValuesNChange(SDL_Renderer* renderer) {
+	LevelData ld;
+	for (auto& data : all_levels) {
+		if (std::make_pair(mapX, mapY) == std::make_pair(data.levelX, data.levelY)) {
+			maxYChecks = data.maxYChecks;
+		}
+	}
+	DownEntranceX = temp_d_entranceX;
+	temp_d_entranceX = 0;
+	DownEntranceY = temp_d_entranceY;
+	temp_d_entranceY = 0;
+	UpEntranceX = temp_u_entranceX;
+	temp_u_entranceX = 0;
+	UpEntranceY = temp_u_entranceY;
+	temp_u_entranceY = 0;
+	levelend = LevelEnd;
+	for (int i = 0; i < NUMBER_OF_ENTITIES; ++i) {
+		if (enemies[i].enemy == nullptr) {
+			continue;
+		}
+		enemies[i].enemy->carrotX = enemies[i].enemyX;
+		enemies[i].enemy->carrotY = enemies[i].enemyY;
+		enemies[i].enemy->Alive = true;
+		enemies[i].enemy->SetUp(renderer, enemies[i].enemyID);
+	}
+	enemyCount = NUMBER_OF_ENTITIES;
+	CanUpdate = true;
+}
+
 #pragma endregion
 
 #pragma region LEVEL
@@ -472,88 +662,6 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 		}
 	}
 	return std::make_pair(overlapped, bestY);
-}
-#pragma endregion
-
-#pragma region SAVING
-void saveGame(int money, int health) {
-	std::ofstream saveFile("saves.txt");
-
-	saveFile << mapX << std::endl;
-	saveFile << mapY << std::endl;
-	if (health > 0) {
-		saveFile << money << std::endl;
-	}
-	else {
-		saveFile << "0" << std::endl;
-	}
-	saveFile << health;
-
-	saveFile.close();
-}
-
-std::tuple<int, int, int, int> loadGame() {
-	std::ifstream readFile("saves.txt");
-
-	std::string line;
-
-	int index = 0;
-
-	int x;
-	int y;
-	int money;
-	int health;
-
-	if (readFile.is_open()) {
-		while (std::getline(readFile, line)) {
-			switch (index) {
-			case 0:
-				if (line != "") {
-					x = std::stoi(line);
-				}
-				else {
-					x = 1;
-				}
-				break;
-			case 1:
-				if (line != "") {
-					y = std::stoi(line);
-				}
-				else {
-					y = 1;
-				}
-				break;
-			case 2:
-				if (line != "") {
-					money = std::stoi(line);
-				}
-				else {
-					money = 0;
-				}
-				break;
-			case 3:
-				if (line != "") {
-					health = std::stoi(line);
-					if (health <= 0) {
-						health = 100;
-					}
-				}
-				else {
-					health = 100;
-				}
-				break;
-			}
-			index++;
-		}
-	}
-	else {
-		x = 1;
-		y = 1;
-		money = 0;
-		health = 100;
-	}
-	readFile.close();
-	return std::make_tuple(x, y, money, health);
 }
 #pragma endregion
 
@@ -968,54 +1076,13 @@ void GameHandler::ReadLevelText(const char* filePath, SDL_Renderer* renderer) {
 }
 
 void GameHandler::ChangeLevel(SDL_Renderer* renderer, int deltaX, int deltaY) {
-	CanUpdate = false;
-	doneTransitioningY = false;
-	levelLoading = true;
-	playerLanded = false;
-	loadTimer = 0;
-	cameraYOffset = 0.0f;
-	cameraXOffset = 0.0f;
-	LevelExitBottom = 0;
-	LevelExitTop = 0;
-	RightEdgeX = 0;
-	RightEdgeY = 0;
-	LeftEdgeX = 0;
-	LeftEdgeY = 0;
-	NUMBER_OF_ENTITIES = 0;
-	enemyCount = 0;
-	for (size_t i = 0; i < enemies.size(); ) {
-		enemies[i].enemy->cleanup();
-		delete enemies[i].enemy;
-		enemies.erase(enemies.begin() + i);
-	}
+	cleanValues();
 	mapX += deltaX;
 	mapY += deltaY;
-	ScrollingLevelYMaxxed = false;
-	previousIndexEnemy = -1;
-	previousIndexDecor = -1;
 	CleanLevel();
 	LoadMap();
 	ReadLevelText(filePathBuffer, renderer);
-	DownEntranceX = temp_d_entranceX;
-	temp_d_entranceX = 0;
-	DownEntranceY = temp_d_entranceY;
-	temp_d_entranceY = 0;
-	UpEntranceX = temp_u_entranceX;
-	temp_u_entranceX = 0;
-	UpEntranceY = temp_u_entranceY;
-	temp_u_entranceY = 0;
-	levelend = LevelEnd;
-	for (int i = 0; i < NUMBER_OF_ENTITIES; ++i) {
-		if (enemies[i].enemy == nullptr) {
-			continue;
-		}
-		enemies[i].enemy->carrotX = enemies[i].enemyX;
-		enemies[i].enemy->carrotY = enemies[i].enemyY;
-		enemies[i].enemy->Alive = true;
-		enemies[i].enemy->SetUp(renderer, enemies[i].enemyID);
-	}
-	enemyCount = NUMBER_OF_ENTITIES;
-	CanUpdate = true;
+	setValuesNChange(renderer);
 }
 
 std::pair<bool, int> GameHandler::TouchingRightEdge(SDL_FRect PdestRect, SDL_Renderer* renderer) {
@@ -1094,35 +1161,13 @@ void GameHandler::setOffset(int xOffset, int yOffset, std::string direction) {
 	offsetY = cameraYOffset * 64;
 }
 
-std::pair<int, int> GameHandler::GameStart(SDL_Renderer* renderer, Player player) {
-	NUMBER_OF_ENTITIES = 0;
-	doneTransitioningY = false;
-	loadTimer = 0;
-	levelLoading = true;
-	playerLanded = false;
-	cameraYOffset = 0.0f;
-	ScrollingLevelYMaxxed = false;
-	vignette1 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_1.png");
-	vignette2 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_2.png");
-	vignette3 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_3.png");
-	decorindex.insert({ 1, {IMG_LoadTexture(renderer, "assets/decoration/open/Crystal1.png"), IMG_LoadTexture(renderer, "assets/decoration/open/breakables/Crystal1_Broken.png"), 100, 100, 0, 35} });	
-	auto [newX, newY, money, health] = loadGame();
-	mapX = newX;
-	mapY = newY;
+std::tuple<int, int, int, int> GameHandler::GameStart(SDL_Renderer* renderer, Player player) {
+	cleanValues();
+	auto [money, health, path, progress] = loadGame();
 	LoadMap();
 	ReadLevelText(filePathBuffer, renderer);
-	for (int i = 0; i < NUMBER_OF_ENTITIES; ++i) {
-		if (enemies[i].enemy == nullptr) {
-			continue;
-		}
-		enemies[i].enemy->carrotX = enemies[i].enemyX;
-		enemies[i].enemy->carrotY = enemies[i].enemyY;
-		enemies[i].enemy->Alive = true;
-		enemies[i].enemy->SetUp(renderer, enemies[i].enemyID);
-	}
-	enemyCount = NUMBER_OF_ENTITIES;
-	CanUpdate = true;
-	return { money, health };
+	setValuesOnStart(renderer);
+	return { money, health, path, progress };
 }
 #pragma endregion
 
@@ -1192,7 +1237,12 @@ std::pair<bool, bool> GameHandler::ChangeCameraOffsetUp(float playerY, float del
 			return { false, false };
 		}
 	}
-	doneTransitioningY = true;
+	if (yChecks < maxYChecks) {
+		yChecks++;
+	}
+	else {
+		doneTransitioningY = true;
+	}
 	return { false, false };
 }
 #pragma endregion
@@ -1377,7 +1427,7 @@ void GameHandler::MainDraw(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoa
 	SDL_RenderPresent(renderer);
 }
 
-void GameHandler::RelieveTextures(SDL_Renderer* renderer, int money, int health) {
+void GameHandler::RelieveTextures(SDL_Renderer* renderer, int money, int health, int path, int progress) {
 	CanUpdate = false;
 	SDL_RenderClear(renderer);
 
@@ -1438,7 +1488,7 @@ void GameHandler::RelieveTextures(SDL_Renderer* renderer, int money, int health)
 	SDL_DestroyTexture(vignette1);
 	SDL_DestroyTexture(vignette2);
 	SDL_DestroyTexture(vignette3);
-	saveGame(money, health);
+	saveGame(money, health, path, progress);
 }
 #pragma endregion
 
@@ -1580,7 +1630,6 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 				ores[i] = nullptr;
 				delete oreSrc[i];
 				oreSrc[i] = nullptr;
-				std::cout << "Ore destroyed!\n";
 				std::uniform_int_distribution<> coinAMNT(3, 10);
 				int coins = coinAMNT(gen);
 				NUMBER_OF_TINCOINS += coins;
@@ -1605,6 +1654,7 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 
 	return std::make_pair(hit_occured, hitType);
 }
+
 void GameHandler::CheckForCoinOverlap(SDL_FRect* pDest, SDL_Renderer* renderer) {
 	bool Overlapped = false;
 	int tinCoinsPickedUp = 0;

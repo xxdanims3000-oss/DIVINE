@@ -65,8 +65,8 @@ int main() {
 	bool quit = false;
 	SoundHandler::Instance().setup();
 	healthbar.Setup(player.PlayerHealth, player.MaxHealth, renderer);
-	auto [money, health] = gameHandler.GameStart(renderer, player);
-	player.handleInput(player, renderer, money, health);
+	auto [money, health, path, progress] = gameHandler.GameStart(renderer, player);
+	player.handleInput(player, renderer, money, health, path, progress);
 	healthbar.Clean();
 	SoundHandler::Instance().close();
 	SDL_DestroyRenderer(renderer);

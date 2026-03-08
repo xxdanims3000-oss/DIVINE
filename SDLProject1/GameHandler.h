@@ -35,6 +35,10 @@ public:
 
 	std::vector<SDL_FRect> DebugRects;
 
+	void cleanValues();
+
+	void setValuesNChange(SDL_Renderer* renderer);
+
 	std::pair<int, int> getDECoords() {
 		return std::make_pair(DownEntranceX, DownEntranceY);
 	}
@@ -44,7 +48,7 @@ public:
 	}
 
 	void setOffset(int xOffset, int yOffset, std::string direction);
-	std::pair<int, int> GameStart(SDL_Renderer* renderer, Player player);
+	std::tuple<int, int, int, int> GameStart(SDL_Renderer* renderer, Player player);
 
 	void GameUpdate(SDL_Renderer* renderer);
 
@@ -68,7 +72,7 @@ public:
 
 	void DrawBPlatforms(SDL_Renderer* renderer);
 
-	void RelieveTextures(SDL_Renderer* renderer, int money, int health);
+	void RelieveTextures(SDL_Renderer* renderer, int money, int health, int path, int progress);
 
 	void toggleYTrans();
 

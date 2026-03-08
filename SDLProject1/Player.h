@@ -16,17 +16,23 @@ public:
 	bool Attacking = false;
 	float ImageX = 72.0f;
 	float ImageY = 0.0f;
-	int PlayerHealth = 100;
-	int MaxHealth = 100;
+	float PlayerHealth = 100.0f;
+	float MaxHealth = 100.0f;
+	float healthMultiplier = 1.0f;
+	float attackMultiplier = 1.0f;
 	bool CanMove = true;
 	bool CanJump = true;
-	void handleInput(Player player, SDL_Renderer* renderer, int money, int health);
+	void handleInput(Player &player, SDL_Renderer* renderer, int money, int health, int path, int progress);
 	void ActivateKnockback(int x, int y);
 	void adjustMoney();
 	void takeDamage(int damage);
 	void setPosition(int x, int y) {
 		ImageX = (float)x;
 		ImageY = (float)y;
+	}
+	void changeMultipliers(float deltaAtk, float deltaHp) {
+		attackMultiplier += deltaAtk;
+		healthMultiplier += deltaHp;
 	}
 };
 #endif
