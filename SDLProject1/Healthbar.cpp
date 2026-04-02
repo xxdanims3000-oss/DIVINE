@@ -13,12 +13,12 @@ SDL_FRect srcRectMain = { 0, 0, 0, 0 };
 SDL_FRect destRectMain = { 0, 0, 0, 0 };
 
 
-void Healthbar::Setup(int Health, const int MaxHealth, SDL_Renderer* renderer) {
+void Healthbar::Setup(int Health, const int MaxHealth) {
 	MainHealthBar = IMG_LoadTexture(renderer, "assets/HealthBarMain.png");
 	SecondaryHealthBar = IMG_LoadTexture(renderer, "assets/HealthBarSecondary.png");
 }
 
-void Healthbar::Update(int Health, const int MaxHealth, SDL_Renderer* renderer) {
+void Healthbar::Update(int Health, const int MaxHealth) {
 	float health_percentage = (float)Health / MaxHealth;
 	int current_fill_width = (int)(200.0f * ((float)Health / MaxHealth));
 	srcRectMain.y = 0;

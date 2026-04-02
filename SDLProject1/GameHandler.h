@@ -11,15 +11,16 @@
 const int MAX_ENEMIES = 10;
 class GameHandler {
 public:
-	int DownEntranceY;
-	int DownEntranceX;
+	int DownEntranceY = 0;
+	int DownEntranceX = 0;
 
-	int UpEntranceY;
-	int UpEntranceX;
+	int UpEntranceY = 0;
+	int UpEntranceX = 0;
 
-	int levelend;
+	int levelend = 0;
 
-	float offsetX, offsetY;
+	float offsetX = 0.0f;
+	float offsetY = 0.0f;
 
 	bool DEBUG_COLLISION = false;
 
@@ -33,11 +34,11 @@ public:
 
 	Player playergame;
 
-	std::vector<SDL_FRect> DebugRects;
+	std::vector<SDL_FRect> DebugRects = {};
 
 	void cleanValues();
 
-	void setValuesNChange(SDL_Renderer* renderer);
+	void setValuesNChange();
 
 	std::pair<int, int> getDECoords() {
 		return std::make_pair(DownEntranceX, DownEntranceY);
@@ -48,31 +49,31 @@ public:
 	}
 
 	void setOffset(int xOffset, int yOffset, std::string direction);
-	std::tuple<int, int, int, int> GameStart(SDL_Renderer* renderer, Player player);
+	std::tuple<int, int, int, int> GameStart(Player player);
 
-	void GameUpdate(SDL_Renderer* renderer);
+	void GameUpdate();
 
 	void CheckForEnemyHit(SDL_FRect pDest, bool flipped, Player &player);
 
-	std::pair<bool, const char*> CheckForPlayerHit(bool flipped, const int damage, SDL_FRect pDest, SDL_Renderer* renderer);
+	std::pair<bool, const char*> CheckForPlayerHit(bool flipped, const int damage, SDL_FRect pDest);
 
-	void CheckForCoinOverlap(SDL_FRect* pDest, SDL_Renderer* renderer);
+	void CheckForCoinOverlap(SDL_FRect* pDest);
 
-	void ReadLevelText(const char* filePath, SDL_Renderer* renderer);
+	void ReadLevelText(const char* filePath);
 
-	void DrawPlayer(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc);
+	void DrawPlayer(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc);
 
-	void MainDraw(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect* iconDest);
+	void MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect* iconDest);
 
-	void DrawEnemy(SDL_Renderer* renderer, SDL_Texture* enemyCurrentLoadedSurface, SDL_FRect enemySrc, SDL_FRect enemyDest, bool flipped);
+	void DrawEnemy(SDL_Texture* enemyCurrentLoadedSurface, SDL_FRect enemySrc, SDL_FRect enemyDest, bool flipped);
 
-	void DrawHB(SDL_Renderer* renderer);
+	void DrawHB();
 
-	void DrawPlatforms(SDL_Renderer* renderer);
+	void DrawPlatforms();
 
-	void DrawBPlatforms(SDL_Renderer* renderer);
+	void DrawBPlatforms();
 
-	void RelieveTextures(SDL_Renderer* renderer, int money, int health, int path, int progress);
+	void RelieveTextures(int money, int health, int path, int progress);
 
 	void toggleYTrans();
 
@@ -84,19 +85,19 @@ public:
 
 	std::pair<bool, int> CheckForMiscPlatformOverlapX(SDL_FRect dest, bool NeedsHalved, bool flipped);
 
-	std::pair<bool, int> TouchingRightEdge(SDL_FRect PdestRect, SDL_Renderer* renderer);
+	std::pair<bool, int> TouchingRightEdge(SDL_FRect PdestRect);
 
-	std::pair<bool, int> TouchingLeftEdge(SDL_FRect PdestRect, SDL_Renderer* renderer);
+	std::pair<bool, int> TouchingLeftEdge(SDL_FRect PdestRect);
 
 	std::pair<bool, int> TouchingBottomEdge(SDL_FRect PdestRect);
 
 	std::pair<bool, int> TouchingTopEdge(SDL_FRect PdestRect);
 
-	void ChangeLevel(SDL_Renderer* renderer, int deltaX, int deltaY);
+	void ChangeLevel(int deltaX, int deltaY);
 
-	bool ChangeCameraOffsetFront(SDL_Renderer* renderer, float deltaX);
+	bool ChangeCameraOffsetFront(float deltaX);
 
-	bool ChangeCameraOffsetBack(SDL_Renderer* renderer, float deltaX);
+	bool ChangeCameraOffsetBack(float deltaX);
 
 	std::pair<bool, bool> ChangeCameraOffsetUp(float playerY, float deltaY);
 

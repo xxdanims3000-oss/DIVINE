@@ -8,14 +8,15 @@
 #include <iostream>
 #include <cstddef>
 #include <string>
+#include <SDL3_ttf/SDL_ttf.h>
+#include "PPaths.h"
 #include "Player.h"
 #include "GlobalVariables.h"
 #include "HandleCarrot.h"
 #include "HealthBar.h"
 #include "GameHandler.h"
 #include "SoundHandlerHeader.h"
-#include <SDL3_ttf/SDL_ttf.h>
-#include "PPaths.h"
+#include "fwh.h"
 #pragma endregion
 
 #pragma region VARIABLES & CONTAINERS
@@ -40,7 +41,7 @@ int coyoteTimer = 0;
 int coyoteMax = 3;
 bool jumpInitiated = false;
 const int screenTopThreshold = 100;
-float MouseX, MouseY;
+float MouseX, MouseY = 0;
 
 // Health
 int Alive = true;
@@ -87,9 +88,9 @@ void Player::adjustMoney() {
 	Money++;
 }
 
-void attack(SDL_FRect rect, SDL_Renderer* renderer) {
+void attack(SDL_FRect rect) {
 	if (!AlreadyHit) {
-		std::pair<bool, const char*> checkPlayerHit = game.CheckForPlayerHit(flipped, damage, rect, renderer);
+		std::pair<bool, const char*> checkPlayerHit = game.CheckForPlayerHit(flipped, damage, rect);
 		if (checkPlayerHit.first == true) {
 			AlreadyHit = true;
 			if (checkPlayerHit.second == "enemy") {
@@ -108,11 +109,12 @@ void Player::takeDamage(int damage) {
 #pragma endregion
 
 #pragma region HANDLE INPUT
-void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int health, int path, int progress) {
+void Player::handleInput(Player &player, int money, int health, int path, int progress) {
 #pragma region PLAYER VARIBLES AND DEFINITIONS
 	Player::quit = false;
 	Player::Attacking = false;
 	PlayerHealth = health;
+	SDL_FRect destRect;
 
 	pPaths.setPath(path, progress, *this);
 	path = pPaths.getPath();
@@ -129,32 +131,20 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 	Money = money;
 
 	SDL_Texture* currentLoadedSurface = nullptr;
-	SDL_Texture* NormalJump = nullptr;
-	SDL_Texture* FlippedJump = nullptr;
-	SDL_Texture* NormalFall = nullptr;
-	SDL_Texture* FlippedFall = nullptr;
-	SDL_Texture* loadedTextureRight = nullptr;
-	SDL_Texture* loadedTextureLeft = nullptr;
-	SDL_Texture* attackingTexture = nullptr;
-	SDL_Texture* flippedAttackingTexture = nullptr;
-	SDL_Texture* upAttackingTexture = nullptr;
-	SDL_Texture* flippedUpAttackingTexture = nullptr;
-	SDL_Texture* groundUpAttackTexture = nullptr;
-	SDL_Texture* flippedGroundUpAttackTexture = nullptr;
-	SDL_Texture* CoinIcon = IMG_LoadTexture(renderer, "assets/TinCoin.png");
-	loadedTextureRight = IMG_LoadTexture(renderer, "assets/Normal_Movement_SS_MaskedWarrior.png");
-	loadedTextureLeft = IMG_LoadTexture(renderer, "assets/Flipped_Movement_SS_MaskedWarrior.png");
-	attackingTexture = IMG_LoadTexture(renderer, "assets/Normal_Attack_SS_MaskedWarrior.png");
-	flippedAttackingTexture = IMG_LoadTexture(renderer, "assets/Flipped_Attack_SS_MaskedWarrior.png");
-	currentLoadedSurface = loadedTextureRight;
-	NormalJump = IMG_LoadTexture(renderer, "assets/Normal_Jump_SS_MaskedWarrior.png");
-	FlippedJump = IMG_LoadTexture(renderer, "assets/Flipped_Jump_SS_MaskedWarrior.png");
-	NormalFall = IMG_LoadTexture(renderer, "assets/Normal_Fall_SS_MaskedWarrior.png");
-	FlippedFall = IMG_LoadTexture(renderer, "assets/Flipped_Fall_SS_MaskedWarrior.png");
-	upAttackingTexture = IMG_LoadTexture(renderer, "assets/Normal_AirUpAttack_SS_MaskedWarrior.png");
-	flippedUpAttackingTexture = IMG_LoadTexture(renderer, "assets/Flipped_AirUpAttack_SS_MaskedWarrior.png");
-	groundUpAttackTexture = IMG_LoadTexture(renderer, "assets/Normal_GroundUpAttack_SS_MaskedWarrior.png");
-	flippedGroundUpAttackTexture = IMG_LoadTexture(renderer, "assets/Flipped_GroundUpAttack_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("JumpN", "assets/Normal_Jump_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("JumpF", "assets/Flipped_Jump_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("FallN", "assets/Normal_Fall_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("FallF", "assets/Flipped_Fall_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("WalkN", "assets/Normal_Movement_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("WalkF", "assets/Flipped_Movement_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("AttackN", "assets/Normal_Attack_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("AttackF", "assets/Flipped_Attack_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("AirUpAttackN", "assets/Normal_AirUpAttack_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("AirUpAttackF", "assets/Flipped_AirUpAttack_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("GroundUpAttackN", "assets/Normal_GroundUpAttack_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("GroundUpAttackF", "assets/Flipped_GroundUpAttack_SS_MaskedWarrior.png");
+	FWH.allocateTextureMemory("TinCoin", "assets/TinCoin.png");
+	currentLoadedSurface = FWH.findTextureMemory("WalkN");
 
 	SDL_Rect fillRect;
 	fillRect.x = 0;
@@ -170,8 +160,8 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 	}
 	SDL_Color color = { 255, 255, 255 };
 	SDL_Surface* moneySurf = nullptr;
-	SDL_Texture* moneyText = nullptr;
-	SDL_Texture* SecondHealthBar = IMG_LoadTexture(renderer, "assets/HealthBarSecondary.png");
+	FWH.allocateTextureMemory("moneyTexture", "");
+	FWH.allocateTextureMemory("SecondaryHB", "assets/HealthBarSecondary.png");
 
 	SDL_Gamepad* gamepad = nullptr;
 	bool gamepadInitialized = false;
@@ -228,7 +218,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 100;
 						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? FlippedJump : NormalJump;
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("JumpF") : FWH.findTextureMemory("JumpN");
 					}
 					else if (Jumping && VelocityY < 0 && jumpInitiated) {
 						Jumping = true;
@@ -237,7 +227,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 100;
 						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? FlippedJump : NormalJump;
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("JumpF") : FWH.findTextureMemory("JumpN");
 					}
 
 				}
@@ -256,7 +246,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 100;
 						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? FlippedJump : NormalJump;
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("JumpF") : FWH.findTextureMemory("JumpN");
 					}
 					else if (Jumping && VelocityY < 0) {
 						Jumping = true;
@@ -265,7 +255,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 100;
 						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? FlippedJump : NormalJump;
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("JumpF") : FWH.findTextureMemory("JumpN");
 					}
 				}
 				else {
@@ -285,12 +275,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				if (MouseY < SCREENHEIGHT / 2) {
 					if (Jumping || Falling) {
 						attackType = "Air up";
-						if (flipped) {
-							currentLoadedSurface = flippedUpAttackingTexture;
-						}
-						else {
-							currentLoadedSurface = upAttackingTexture;
-						}
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("AirUpAttackF") : FWH.findTextureMemory("AirUpAttackN");
 						MaxFrames = 6;
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 100;
@@ -298,12 +283,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 					}
 					else {
 						attackType = "Ground up";
-						if (flipped) {
-							currentLoadedSurface = flippedGroundUpAttackTexture;
-						}
-						else {
-							currentLoadedSurface = groundUpAttackTexture;
-						}
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("GroundUpAttackF") : FWH.findTextureMemory("GroundUpAttackN");
 						MaxFrames = 10;
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 200;
@@ -312,12 +292,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				}
 				else {
 					attackType = "Normal";
-					if (flipped == true) {
-						currentLoadedSurface = flippedAttackingTexture;
-					}
-					else {
-						currentLoadedSurface = attackingTexture;
-					}
+					currentLoadedSurface = flipped ? FWH.findTextureMemory("AttackF") : FWH.findTextureMemory("AttackN");
 					MaxFrames = 4;
 					FRAME_HEIGHT = 200;
 					FRAME_WIDTH = 100;
@@ -329,7 +304,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				flipped = true;
 				moving = true;
 				if (!Jumping && !Falling) {
-					currentLoadedSurface = loadedTextureLeft;
+					currentLoadedSurface = FWH.findTextureMemory("WalkF");
 					MaxFrames = 8;
 					FRAME_HEIGHT = 200;
 					FRAME_WIDTH = 100;
@@ -342,7 +317,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				flipped = false;
 				moving = true;
 				if (!Jumping && !Falling) {
-					currentLoadedSurface = loadedTextureRight;
+					currentLoadedSurface = FWH.findTextureMemory("WalkN");
 					MaxFrames = 8;
 					FRAME_HEIGHT = 200;
 					FRAME_WIDTH = 100;
@@ -356,7 +331,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 					flipped = false;
 					moving = true;
 					if (!Jumping && !Falling) {
-						currentLoadedSurface = loadedTextureRight;
+						currentLoadedSurface = FWH.findTextureMemory("WalkN");
 						MaxFrames = 3;
 					}
 				}
@@ -367,7 +342,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 					flipped = true;
 					moving = true;
 					if (!Jumping && !Falling) {
-						currentLoadedSurface = loadedTextureLeft;
+						currentLoadedSurface = FWH.findTextureMemory("WalkF");
 						MaxFrames = 3;
 					}
 				}
@@ -386,12 +361,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				if (MouseY < SCREENHEIGHT / 2) {
 					if (Jumping || Falling) {
 						attackType = "Air up";
-						if (flipped) {
-							currentLoadedSurface = flippedUpAttackingTexture;
-						}
-						else {
-							currentLoadedSurface = upAttackingTexture;
-						}
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("AirUpAttackF") : FWH.findTextureMemory("AirUpAttackN");
 						MaxFrames = 6;
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 100;
@@ -399,12 +369,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 					}
 					else {
 						attackType = "Ground up";
-						if (flipped) {
-							currentLoadedSurface = flippedGroundUpAttackTexture;
-						}
-						else {
-							currentLoadedSurface = groundUpAttackTexture;
-						}
+						currentLoadedSurface = flipped ? FWH.findTextureMemory("GroundUpAttackF") : FWH.findTextureMemory("GroundUpAttackN");
 						MaxFrames = 10;
 						FRAME_HEIGHT = 200;
 						FRAME_WIDTH = 200;
@@ -413,12 +378,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				}
 				else {
 					attackType = "Normal";
-					if (flipped == true) {
-						currentLoadedSurface = flippedAttackingTexture;
-					}
-					else {
-						currentLoadedSurface = attackingTexture;
-					}
+					currentLoadedSurface = flipped ? FWH.findTextureMemory("AttackF") : FWH.findTextureMemory("AttackN");
 					MaxFrames = 4;
 					FRAME_HEIGHT = 200;
 					FRAME_WIDTH = 100;
@@ -447,17 +407,16 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				CanMove = true;
 				CanJump = true;
 				if (flipped == true) {
-					currentLoadedSurface = loadedTextureLeft;
+					currentLoadedSurface = FWH.findTextureMemory("WalkF");
 				}
 				else {
-					currentLoadedSurface = loadedTextureRight;
+					currentLoadedSurface = FWH.findTextureMemory("WalkN");
 				}
 				FRAME_HEIGHT = 200;
 				FRAME_WIDTH = 100;
 				FRAME_DELAY = 4.0;
 			}
 		}
-		SDL_FRect destRect;
 		destRect.x = mainPlayer.ImageX;
 		destRect.y = mainPlayer.ImageY;
 		destRect.w = FRAME_WIDTH;
@@ -469,23 +428,14 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 
 		if (Jumping || Falling && !Attacking) {
 			if (VelocityY < 0) {
-				if (flipped) {
-					currentLoadedSurface = FlippedJump;
-				}
-				else {
-					currentLoadedSurface = NormalJump;
+				currentLoadedSurface = flipped ? FWH.findTextureMemory("JumpF") : FWH.findTextureMemory("JumpN");
 				}
 				Jumping = true;
 				coyoteTimer = coyoteMax;
 				Falling = false;
 			}
 			else if (VelocityY > 5) {
-				if (flipped) {
-					currentLoadedSurface = FlippedFall;
-				}
-				else {
-					currentLoadedSurface = NormalFall;
-				}
+			currentLoadedSurface = flipped ? FWH.findTextureMemory("FallF") : FWH.findTextureMemory("FallN");
 				Falling = true;
 				Jumping = false;
 				if (coyoteTimer < coyoteMax) {
@@ -517,18 +467,13 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				AttackingRect.y = destRect.y;
 				AttackingRect.h = FRAME_HEIGHT;
 				AttackingRect.w = FRAME_WIDTH;
-				if (flipped == true) {
-					currentLoadedSurface = flippedAttackingTexture;
-				}
-				else {
-					currentLoadedSurface = attackingTexture;
-				}
+				currentLoadedSurface = flipped ? FWH.findTextureMemory("AttackF") : FWH.findTextureMemory("AttackN");
 				MaxFrames = 6;
 				FRAME_DELAY = 2.0f;
 				FRAME_HEIGHT = 200;
 				FRAME_WIDTH = 100;
 				if (CurrentFrame > 3) {
-					attack(AttackingRect, renderer);
+					attack(AttackingRect);
 				}
 				
 			}
@@ -538,24 +483,14 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				AttackingRect.h = 100;
 				AttackingRect.w = 150;
 				if (attackType == "Air up") {
-					if (flipped) {
-						currentLoadedSurface = flippedUpAttackingTexture;
-					}
-					else {
-						currentLoadedSurface = upAttackingTexture;
-					}
+					currentLoadedSurface = flipped ? FWH.findTextureMemory("AirUpAttackF") : FWH.findTextureMemory("AirUpAttackN");
 					MaxFrames = 6;
 					FRAME_DELAY = 4.0f;
 					FRAME_HEIGHT = 200;
 					FRAME_WIDTH = 100;
 				}
 				else if (attackType == "Ground up") {
-					if (flipped) {
-						currentLoadedSurface = flippedGroundUpAttackTexture;
-					}
-					else {
-						currentLoadedSurface = groundUpAttackTexture;
-					}
+					currentLoadedSurface = flipped ? FWH.findTextureMemory("GroundUpAttackF") : FWH.findTextureMemory("GroundUpAttackN");
 					MaxFrames = 10;
 					FRAME_HEIGHT = 200;
 					FRAME_WIDTH = 200;
@@ -596,8 +531,8 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 		DetectionBox.y = destRect.y;
 		DetectionBox.w = 100;
 		DetectionBox.h = 200;
-		auto [touchingRight, rightEdgeY] = game.TouchingRightEdge(DetectionBox, renderer);
-		auto [touchingLeft, LeftEdgeY] = game.TouchingLeftEdge(DetectionBox, renderer);
+		auto [touchingRight, rightEdgeY] = game.TouchingRightEdge(DetectionBox);
+		auto [touchingLeft, LeftEdgeY] = game.TouchingLeftEdge(DetectionBox);
 		auto [touchingBottom, bottomY] = game.TouchingBottomEdge(DetectionBox);
 		auto [touchingTop, topY] = game.TouchingTopEdge(DetectionBox);
 		if (touchingRight) {
@@ -606,10 +541,10 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 			VelocityY = 0;
 			mainPlayer.ImageY = rightEdgeY - destRect.h;
 			game.playergame.ImageX = mainPlayer.ImageX;
-			game.ChangeLevel(renderer, 1, 0);
+			game.ChangeLevel(1, 0);
 		}
 		else if (touchingLeft) {
-			game.ChangeLevel(renderer, -1, 0);
+			game.ChangeLevel(-1, 0);
 			VelocityX = 0;
 			mainPlayer.ImageX = game.levelend - 128;
 			VelocityY = 0;
@@ -624,7 +559,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 		else if (touchingBottom) {
 			VelocityY = 0;
 			VelocityX = 0;
-			game.ChangeLevel(renderer, 0, 1);
+			game.ChangeLevel(0, 1);
 			auto [DEX, DEY] = game.getDECoords();
 			mainPlayer.ImageX = DEX;
 			mainPlayer.ImageY = DEY - FRAME_HEIGHT;   // put feet on the tile
@@ -636,7 +571,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 		else if (touchingTop) {
 			VelocityY = 0;
 			VelocityX = 0;
-			game.ChangeLevel(renderer, 0, -1);
+			game.ChangeLevel(0, -1);
 			auto [UEX, UEY] = game.getUECoords();
 			mainPlayer.ImageX = UEX;
 			mainPlayer.ImageY = UEY - FRAME_HEIGHT;
@@ -727,13 +662,13 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 		}
 
 		if (mainPlayer.ImageX >= SCREENWIDTH - 200) {
-			bool Scrolling = game.ChangeCameraOffsetFront(renderer, 0.06f);
+			bool Scrolling = game.ChangeCameraOffsetFront(0.06f);
 			if (Scrolling) {
 				mainPlayer.ImageX = SCREENWIDTH - 202;
 			}
 		}
 		if (mainPlayer.ImageX <= 200) {
-			bool Scrolling = game.ChangeCameraOffsetBack(renderer, 0.06f);
+			bool Scrolling = game.ChangeCameraOffsetBack(0.06f);
 			if (Scrolling) {
 				mainPlayer.ImageX = 201;
 			}
@@ -755,10 +690,10 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 			game.toggleYTrans();
 			if (!Attacking) {
 				if (!flipped) {
-					currentLoadedSurface = loadedTextureRight;
+					currentLoadedSurface = FWH.findTextureMemory("WalkN");
 				}
 				else {
-					currentLoadedSurface = loadedTextureLeft;
+					currentLoadedSurface = FWH.findTextureMemory("WalkF");
 				}
 				CanJump = true;
 				jumpInitiated = false;
@@ -779,7 +714,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 				mainPlayer.ImageY -= 6.4f;
 			}
 		}
-		game.CheckForCoinOverlap(&DetectionBox, renderer);
+		game.CheckForCoinOverlap(&DetectionBox);
 #pragma endregion
 
 #pragma region RENDERING
@@ -793,12 +728,10 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 		const char* moneyCStr = moneyStr.c_str();
 		moneySurf = TTF_RenderText_Blended(font, moneyCStr, strlen(moneyCStr), color);
 
-		if (moneyText) {
-			SDL_DestroyTexture(moneyText);
-			moneyText = nullptr;
-		}
-
-		moneyText = SDL_CreateTextureFromSurface(renderer, moneySurf);
+		SDL_Texture* temp_moneyText = SDL_CreateTextureFromSurface(renderer, moneySurf);
+		FWH.replaceTextureMemory("moneyTexture", nullptr, temp_moneyText);
+		SDL_DestroyTexture(temp_moneyText);
+		temp_moneyText = nullptr;
 		SDL_DestroySurface(moneySurf);
 		moneySurf = nullptr;
 
@@ -806,7 +739,7 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 		TextRect.y = 110;
 		TextRect.x = 80;
 		float textW, textH;
-		if (!SDL_GetTextureSize(moneyText, &textW, &textH)) {
+		if (!SDL_GetTextureSize(FWH.findTextureMemory("moneyTexture"), &textW, &textH)) {
 			std::cout << "Failed to get texture size: " << SDL_GetError() << "\n";
 		}
 		TextRect.w = textW;
@@ -817,36 +750,16 @@ void Player::handleInput(Player &player, SDL_Renderer* renderer, int money, int 
 		CIRect.x = 50;
 		CIRect.w = 25;
 		CIRect.h = 25;
-		healthBar.Update(Player::PlayerHealth, Player::MaxHealth, renderer);
+		healthBar.Update(Player::PlayerHealth, Player::MaxHealth);
 		game.playergame.ImageX = mainPlayer.ImageX;
-		game.GameUpdate(renderer);
-		game.MainDraw(renderer, currentLoadedSurface, srcRect, destRect, SecondarySrc, moneyText, TextRect, TextRect, CoinIcon, &CIRect);
+		game.GameUpdate();
+		game.MainDraw(currentLoadedSurface, srcRect, destRect, SecondarySrc, FWH.findTextureMemory("moneyTexture"), TextRect, TextRect, FWH.findTextureMemory("TinCoin"), &CIRect);
 		game.CheckForEnemyHit(DetectionBox, flipped, mainPlayer);
 		SDL_Delay(16);
 #pragma endregion
 	}
 #pragma endregion
 #pragma region CLEANUP
-	game.RelieveTextures(renderer, Money, PlayerHealth, path, progress);
-	currentLoadedSurface = nullptr;
-	SDL_DestroyTexture(loadedTextureLeft);
-	loadedTextureLeft = nullptr;
-	SDL_DestroyTexture(loadedTextureRight);
-	loadedTextureRight = nullptr;
-	SDL_DestroyTexture(attackingTexture);
-	attackingTexture = nullptr;
-	SDL_DestroyTexture(flippedAttackingTexture);
-	flippedAttackingTexture = nullptr;
-	SDL_DestroyTexture(FlippedJump);
-	FlippedJump = nullptr;
-	SDL_DestroyTexture(NormalJump);
-	NormalJump = nullptr;
-	SDL_DestroyTexture(NormalFall);
-	NormalFall = nullptr;
-	SDL_DestroyTexture(FlippedFall);
-	FlippedFall = nullptr;
-	SDL_DestroySurface(moneySurf);
-	CoinIcon = nullptr;
 	if (gamepad) { SDL_CloseGamepad(gamepad); gamepad = nullptr; }
 	TTF_CloseFont(font);
 #pragma endregion

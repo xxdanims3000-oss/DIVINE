@@ -8,9 +8,9 @@ extern SDL_FRect srcRectMain;
 extern SDL_FRect destRectMain;
 extern class Healthbar {
 public:
-	void Update(int health, const int MaxHealth, SDL_Renderer* renderer);
+	void Update(int health, const int MaxHealth);
 
-	void Setup(int health, const int MaxHealth, SDL_Renderer* renderer);
+	void Setup(int health, const int MaxHealth);
 
 	void Clean() {
 		SDL_DestroyTexture(SecondaryHealthBar);

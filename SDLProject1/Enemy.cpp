@@ -20,7 +20,7 @@ std::string barDirection;
 // Y movement
 float velocityY = 1.0f;
 
-void Enemy::SetUp(SDL_Renderer* renderer, int EnemyID) {
+void Enemy::SetUp(int EnemyID) {
 	enemyCurrentLoadedSurface = nullptr;
 	hurt = false;
 	HurtCooldown = 0;
@@ -117,7 +117,7 @@ void Enemy::SetDead() {
 	isDead = true;
 }
 
-void Enemy::StateMachine(const int Frames, const int Frame_Width, const int Frame_Heigth, SDL_Texture* Desired_Texture, const int Frame_Delay, SDL_Renderer* renderer) {
+void Enemy::StateMachine(const int Frames, const int Frame_Width, const int Frame_Heigth, SDL_Texture* Desired_Texture, const int Frame_Delay) {
 	if (Alive == true) {
 		Delay = Frame_Delay;
 		enemyCurrentLoadedSurface = Desired_Texture;
@@ -154,32 +154,32 @@ void Enemy::StateMachine(const int Frames, const int Frame_Width, const int Fram
 	}
 }
 
-void Enemy::HandleSM(int EnemyID, SDL_Renderer* renderer) {
+void Enemy::HandleSM(int EnemyID) {
 	if (isDead) {
 		if (Currentframe < 3 - 1) {
-			this->StateMachine(animations.na.Dead.frames, animations.na.Dead.frame_width, animations.na.Dead.frame_height, animations.na.Dead.animation_fp, animations.na.Dead.frame_delay, renderer);
+			this->StateMachine(animations.na.Dead.frames, animations.na.Dead.frame_width, animations.na.Dead.frame_height, animations.na.Dead.animation_fp, animations.na.Dead.frame_delay);
 		}
 	}
 	else if (CarrotAttacking) {
-		this->StateMachine(animations.sa.Attack.frames, animations.sa.Attack.frame_width, animations.sa.Attack.frame_height, animations.sa.Attack.animation_fp, animations.sa.Attack.frame_delay, renderer);
+		this->StateMachine(animations.sa.Attack.frames, animations.sa.Attack.frame_width, animations.sa.Attack.frame_height, animations.sa.Attack.animation_fp, animations.sa.Attack.frame_delay);
 	}
 	else if (this->hurt) {
-		this->StateMachine(animations.na.Hurt.frames, animations.na.Hurt.frame_width, animations.na.Hurt.frame_height, animations.na.Hurt.animation_fp, animations.na.Hurt.frame_delay, renderer);
+		this->StateMachine(animations.na.Hurt.frames, animations.na.Hurt.frame_width, animations.na.Hurt.frame_height, animations.na.Hurt.animation_fp, animations.na.Hurt.frame_delay);
 	}
 	else if (this->specialAttacking && hasSpecialAttack) {
-		this->StateMachine(animations.sa.specialAttacks[0].animation.frames, animations.sa.specialAttacks[0].animation.frame_width, animations.sa.specialAttacks[0].animation.frame_height, animations.sa.specialAttacks[0].animation.animation_fp, animations.sa.specialAttacks[0].animation.frame_delay, renderer);
+		this->StateMachine(animations.sa.specialAttacks[0].animation.frames, animations.sa.specialAttacks[0].animation.frame_width, animations.sa.specialAttacks[0].animation.frame_height, animations.sa.specialAttacks[0].animation.animation_fp, animations.sa.specialAttacks[0].animation.frame_delay);
 	}
 	else {
-		this->StateMachine(animations.na.Walk.frames, animations.na.Walk.frame_width, animations.na.Walk.frame_height, animations.na.Walk.animation_fp, animations.na.Walk.frame_delay, renderer);
+		this->StateMachine(animations.na.Walk.frames, animations.na.Walk.frame_width, animations.na.Walk.frame_height, animations.na.Walk.animation_fp, animations.na.Walk.frame_delay);
 	}
 }
 
-void Enemy::handleCarrot(int groundY, int Gravity, Player &player, SDL_Renderer* Renderer, int EnemyID, int xOffset, int yOffset) {
+void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, int xOffset, int yOffset) {
 	if (!Alive) {
 		return;
 	}
 
-	HandleSM(EnemyID, Renderer);
+	HandleSM(EnemyID);
 	
 	if (HurtCooldown > 0) {
 		HurtCooldown--;

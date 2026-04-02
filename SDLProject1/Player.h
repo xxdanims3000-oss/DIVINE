@@ -22,7 +22,7 @@ public:
 	float attackMultiplier = 1.0f;
 	bool CanMove = true;
 	bool CanJump = true;
-	void handleInput(Player &player, SDL_Renderer* renderer, int money, int health, int path, int progress);
+	void handleInput(Player &player, int money, int health, int path, int progress);
 	void ActivateKnockback(int x, int y);
 	void adjustMoney();
 	void takeDamage(int damage);

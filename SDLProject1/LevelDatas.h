@@ -6,32 +6,32 @@
 // A structure to hold the blueprint for all levels.
 struct LevelData {
 	// Background filepath
-	std::string bg_fp;
+	std::string bg_fp = "";
 	// Foreground filepath
-	std::string fg_fp;
+	std::string fg_fp = "";
 	// An enemy struct for organization and blueprints
 	struct EnemyData {
-		std::vector<int> enemy_ids;
-		std::vector<std::string> enemy_names;
-		std::vector<int> enemy_healths;
-		std::vector<int> enemy_coins;
+		std::vector<int> enemy_ids = {};
+		std::vector<std::string> enemy_names = {};
+		std::vector<int> enemy_healths = {};
+		std::vector<int> enemy_coins = {};
 	} ed;
 
 	struct DecorData {
-		std::vector<int> decoration_ids;
-		std::vector<bool> breakable;
-		std::vector<int> event_ids;
+		std::vector<int> decoration_ids = {};
+		std::vector<bool> breakable = {};
+		std::vector<int> event_ids = {};
 	} dd;
 
-	int vignetteIntensity;
+	int vignetteIntensity = 0;
 
 	// Level coords so that the GameHandler can find the proper level
 
-	int levelX;
+	int levelX = 0;
 
-	int levelY;
+	int levelY = 0;
 
-	int maxYChecks;
+	int maxYChecks = 0;
 };
 
 inline const LevelData l1_1{ "Placeholder", "Placeholder", {{1, 1}, {"Death Stalker", "Death Stalker"}, {10, 10}, {10, 10}}, {}, 2, 1, 1 , 2};

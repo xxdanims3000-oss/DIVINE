@@ -3,6 +3,8 @@
 #include <crtdbg.h>
 #include <SDL3_mixer/SDL_mixer.h>
 
+class fwh;
+
 #ifdef _DEBUG
 	#define new new(_NORMAL_BLOCK, __FILE__, __LINE__)
 #endif
@@ -25,5 +27,6 @@ inline float ScreenToWorldY(float screenY, float cameraYOffset) {
 }
 
 extern MIX_Mixer* mixer;
+extern SDL_Renderer* renderer;
 
 #endif

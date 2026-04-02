@@ -17,12 +17,13 @@
 #include "PlatformManager.h"
 #include "Tin_Coin.h"
 #include "LevelDatas.h"
+#include "fwh.h"
 #pragma endregion
 
 #pragma region VARIABLES, STRUCTS, AND CONTAINERS
 SDL_Renderer* ColRen;
 
-bool debug_collision;
+bool debug_collision = false;
 
 int NUMBER_OF_ENTITIES = 0;
 int NUMBER_OF_ORES = 0;
@@ -32,16 +33,16 @@ int previousIndexDecor = -1;
 int OreIndex = 0;
 const int MAX_PLATFORMS = 800;
 const int MAX_BPLATFORMS = 800;
-int temp_d_entranceY;
-int temp_d_entranceX;
-int temp_u_entranceY;
-int temp_u_entranceX;
+int temp_d_entranceY = 0;
+int temp_d_entranceX = 0;
+int temp_u_entranceY = 0;
+int temp_u_entranceX = 0;
 
 int maxLoadTimer = 18;
 int loadTimer = 0;
 
-bool doneTransitioningY;
-bool playerLanded;
+bool doneTransitioningY = false;
+bool playerLanded = false;
 
 int yChecks = 0;
 int maxYChecks = 40;
@@ -49,36 +50,36 @@ int maxYChecks = 40;
 int mapX = 1;
 int mapY = 1;
 
-char filePathBuffer[128];
+char filePathBuffer[128] = {};
 
 std::map<std::string, int> enemy_ids = { {"Death Stalker", 1}, {"Rockapiller", 2} };
 
 // Enemies
 struct EnemyStruct {
 	Enemy* enemy;
-	int enemyHealth;
-	bool enemyHurt;
-	bool enemyDead;
-	bool enemyCanCheckDead;
-	float enemyX;
-	float enemyY;
-	int enemyID;
-	int enemyCoinDrops;
+	int enemyHealth = 0;
+	bool enemyHurt = false;
+	bool enemyDead = false;
+	bool enemyCanCheckDead = false;
+	float enemyX = 0.0f;
+	float enemyY = 0.0f;
+	int enemyID = 0;
+	int enemyCoinDrops = 0;
 };
-std::vector<EnemyStruct> enemies;
+std::vector<EnemyStruct> enemies = {};
 // Other Classes
 std::random_device rd;
 std::mt19937 gen(rd());
 TinCoin* coinInst[500];
 // Healths
-int OreHealths[180];
+int OreHealths[180] = {};
 //Positions
 
 //misc
-int tinOrePositionsX[180];
-int tinOrePositionsY[180];
-int tinCoinPositionsX[500];
-int tinCoinPositionsY[500];
+int tinOrePositionsX[180] = {};
+int tinOrePositionsY[180] = {};
+int tinCoinPositionsX[500] = {};
+int tinCoinPositionsY[500] = {};
 
 // Level
 
@@ -93,23 +94,23 @@ int LevelTop = 0;
 int LevelBottom = 0;
 int LevelExitBottom = 0;
 int LevelExitTop = 0;
-SDL_FRect levelRight;
-SDL_FRect levelLeft;
+SDL_FRect levelRight = {};
+SDL_FRect levelLeft = {};
 
 //Platforms
 int NUMBER_OF_PLATFORMS = 0;
 int NUMBER_OF_BPLATFORMS = 0;
 int platformNumber = 0;
-SDL_Texture* platforms[MAX_PLATFORMS];
-SDL_Texture* BPlatforms[MAX_BPLATFORMS];
-SDL_Rect* BPSrc[MAX_BPLATFORMS];
-SDL_Rect* PSrc[MAX_PLATFORMS];
+SDL_Texture* platforms[MAX_PLATFORMS] = {};
+SDL_Texture* BPlatforms[MAX_BPLATFORMS] = {};
+SDL_Rect* BPSrc[MAX_BPLATFORMS] = {};
+SDL_Rect* PSrc[MAX_PLATFORMS] = {};
 
 //Ores
-SDL_Texture* ores[180];
-SDL_FRect* oreSrc[180];
-SDL_Texture* tinCoins[500];
-SDL_FRect tinCoinSrc[500];
+SDL_Texture* ores[180] = {};
+SDL_FRect* oreSrc[180] = {};
+SDL_Texture* tinCoins[500] = {};
+SDL_FRect tinCoinSrc[500] = {};
 
 //Camera
 float cameraXOffset = 0.0f;
@@ -124,7 +125,7 @@ SDL_Texture* vignette1 = nullptr;
 SDL_Texture* vignette2 = nullptr;
 SDL_Texture* vignette3 = nullptr;
 
-int enemyCount;
+int enemyCount = 0;
 
 Player playerGame;
 
@@ -135,25 +136,25 @@ const float TILE_SIZE = 64.0f;
 // Decoration
 
 struct Decoration {
-	int d_id;
-	bool breakable;
-	bool broken;
-	int e_id;
-	int x;
-	int y;
+	int d_id = -1;
+	bool breakable = false;
+	bool broken = false;
+	int e_id = -1;
+	int x = 0;
+	int y = 0;
 };
 
-std::vector<Decoration> decors;
+std::vector<Decoration> decors = {};
 
 struct DecorStruct {
-	SDL_Texture* d_text;
-	SDL_Texture* d_broken_text;
-	float w;
-	float h;
-	float xOffset;
-	float yOffset;
+	SDL_Texture* d_text = nullptr;
+	SDL_Texture* d_broken_text = nullptr;
+	float w = 0.0f;
+	float h = 0.0f;
+	float xOffset = 0.0f;
+	float yOffset = 0.0f;
 };
-std::map<int, DecorStruct> decorindex;
+std::map<int, DecorStruct> decorindex = {};
 #pragma endregion
 
 #pragma region MISCELLANIOUS FUNCTIONS
@@ -242,16 +243,16 @@ void saveGame(int money, int health, int path, int progress) {
 std::tuple<int, int, int, int> loadGame() {
 	std::ifstream readFile("saves.txt");
 
-	std::string line;
+	std::string line = "";
 
 	int index = 0;
 
-	int x;
-	int y;
-	int money;
-	int health;
-	int path;
-	int progress;
+	int x = 0;
+	int y = 0;
+	int money = 0;
+	int health = 0;
+	int path = -1;
+	int progress = 0;
 
 	if (readFile.is_open()) {
 		while (std::getline(readFile, line)) {
@@ -352,11 +353,33 @@ void GameHandler::cleanValues() {
 	}
 }
 
-void setValuesOnStart(SDL_Renderer* renderer) {
-	vignette1 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_1.png");
-	vignette2 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_2.png");
-	vignette3 = IMG_LoadTexture(renderer, "assets/Vignette_intensity_3.png");
-	decorindex.insert({ 1, {IMG_LoadTexture(renderer, "assets/decoration/open/Crystal1.png"), IMG_LoadTexture(renderer, "assets/decoration/open/breakables/Crystal1_Broken.png"), 100, 100, 0, 35} });
+void setValuesOnStart() {
+	FWH.allocateTextureMemory("Vignette1", "assets/Vignette_intensity_1.png");
+	FWH.allocateTextureMemory("Vignette2", "assets/Vignette_intensity_2.png");
+	FWH.allocateTextureMemory("Vignette3", "assets/Vignette_intensity_3.png");
+	FWH.allocateTextureMemory("Crystal1", "assets/decoration/open/Crystal1.png");
+	FWH.allocateTextureMemory("Crystal1Broken", "assets/decoration/open/breakables/Crystal1_Broken.png");
+	FWH.allocateTextureMemory("BackPlat", "assets/BStone.png");
+	FWH.allocateTextureMemory("Tinore", "assets/TinOre.png");
+	#pragma region PLATFORM ALLOCATION
+	FWH.allocateTextureMemory("1111", "assets/platforms/1111.png");
+	FWH.allocateTextureMemory("1011", "assets/platforms/1011.png");
+	FWH.allocateTextureMemory("0001", "assets/platforms/0001.png");
+	FWH.allocateTextureMemory("0010", "assets/platforms/0010.png");
+	FWH.allocateTextureMemory("0100", "assets/platforms/0100.png");
+	FWH.allocateTextureMemory("0111", "assets/platforms/0111.png");
+	FWH.allocateTextureMemory("1000", "assets/platforms/1000.png");
+	FWH.allocateTextureMemory("1101", "assets/platforms/1101.png");
+	FWH.allocateTextureMemory("1110", "assets/platforms/1110.png");
+	FWH.allocateTextureMemory("0011", "assets/platforms/0011.png");
+	FWH.allocateTextureMemory("0101", "assets/platforms/0101.png");
+	FWH.allocateTextureMemory("0110", "assets/platforms/0110.png");
+	FWH.allocateTextureMemory("1001", "assets/platforms/1001.png");
+	FWH.allocateTextureMemory("1010", "assets/platforms/1010.png");
+	FWH.allocateTextureMemory("1100", "assets/platforms/1100.png");
+	FWH.allocateTextureMemory("0000", "assets/platforms/0000.png");
+	#pragma endregion
+	decorindex.insert({ 1, {FWH.findTextureMemory("Crystal1"), FWH.findTextureMemory("Crystal1Broken"), 100, 100, 0, 35}});
 	LevelData ld;
 	for (auto& data : all_levels) {
 		if (std::make_pair(mapX, mapY) == std::make_pair(data.levelX, data.levelY)) {
@@ -370,14 +393,14 @@ void setValuesOnStart(SDL_Renderer* renderer) {
 		enemies[i].enemy->carrotX = enemies[i].enemyX;
 		enemies[i].enemy->carrotY = enemies[i].enemyY;
 		enemies[i].enemy->Alive = true;
-		enemies[i].enemy->SetUp(renderer, enemies[i].enemyID);
+		enemies[i].enemy->SetUp(enemies[i].enemyID);
 	}
 	enemyCount = NUMBER_OF_ENTITIES;
 	CanUpdate = true;
 	return;
 }
 
-void GameHandler::setValuesNChange(SDL_Renderer* renderer) {
+void GameHandler::setValuesNChange() {
 	LevelData ld;
 	for (auto& data : all_levels) {
 		if (std::make_pair(mapX, mapY) == std::make_pair(data.levelX, data.levelY)) {
@@ -400,7 +423,7 @@ void GameHandler::setValuesNChange(SDL_Renderer* renderer) {
 		enemies[i].enemy->carrotX = enemies[i].enemyX;
 		enemies[i].enemy->carrotY = enemies[i].enemyY;
 		enemies[i].enemy->Alive = true;
-		enemies[i].enemy->SetUp(renderer, enemies[i].enemyID);
+		enemies[i].enemy->SetUp(enemies[i].enemyID);
 	}
 	enemyCount = NUMBER_OF_ENTITIES;
 	CanUpdate = true;
@@ -666,70 +689,65 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 #pragma endregion
 
 #pragma region LEVEL, READING, & CREATION
-void PManager::CreatePlatform(int X, int Y, int XSize, int YSize, SDL_Renderer* renderer) {
+void PManager::CreatePlatform(int X, int Y, int XSize, int YSize) {
 	// if something goes wrong, erase all code in this function.
 	if (NUMBER_OF_PLATFORMS >= MAX_PLATFORMS) return;
 	int i = NUMBER_OF_PLATFORMS;
 
-	SDL_Surface* temp_surface = nullptr;
 	switch (platformNumber) {
 	case 1111:
-		temp_surface = IMG_Load("assets/platforms/1111.png");
+		platforms[i] = FWH.findTextureMemory("1111");
 		break;
 	case 1011:
-		temp_surface = IMG_Load("assets/platforms/1011.png");
+		platforms[i] = FWH.findTextureMemory("1011");
 		break;
 	case 1:
-		temp_surface = IMG_Load("assets/platforms/0001.png");
+		platforms[i] = FWH.findTextureMemory("0001");
 		break;
 	case 10:
-		temp_surface = IMG_Load("assets/platforms/0010.png");
+		platforms[i] = FWH.findTextureMemory("0010");
 		break;
 	case 100:
-		temp_surface = IMG_Load("assets/platforms/0100.png");
+		platforms[i] = FWH.findTextureMemory("0100");
 		break;
 	case 111:
-		temp_surface = IMG_Load("assets/platforms/0111.png");
+		platforms[i] = FWH.findTextureMemory("0111");
 		break;
 	case 1000:
-		temp_surface = IMG_Load("assets/platforms/1000.png");
+		platforms[i] = FWH.findTextureMemory("1000");
 		break;
 	case 1101:
-		temp_surface = IMG_Load("assets/platforms/1101.png");
+		platforms[i] = FWH.findTextureMemory("1101");
 		break;
 	case 1110:
-		temp_surface = IMG_Load("assets/platforms/1110.png");
+		platforms[i] = FWH.findTextureMemory("1110");
 		break;
 	case 11:
-		temp_surface = IMG_Load("assets/platforms/0011.png");
+		platforms[i] = FWH.findTextureMemory("0011");
 		break;
 	case 101:
-		temp_surface = IMG_Load("assets/platforms/0101.png");
+		platforms[i] = FWH.findTextureMemory("0101");
 		break;
 	case 110:
-		temp_surface = IMG_Load("assets/platforms/0110.png");
+		platforms[i] = FWH.findTextureMemory("0110");
 		break;
 	case 1001:
-		temp_surface = IMG_Load("assets/platforms/1001.png");
+		platforms[i] = FWH.findTextureMemory("1001");
 		break;
 	case 1010:
-		temp_surface = IMG_Load("assets/platforms/1010.png");
+		platforms[i] = FWH.findTextureMemory("1010");
 		break;
 	case 1100:
-		temp_surface = IMG_Load("assets/platforms/1100.png");
+		platforms[i] = FWH.findTextureMemory("1100");
 		break;
 	default:
-		temp_surface = IMG_Load("assets/platforms/0000.png");
+		platforms[i] = FWH.findTextureMemory("0000");
 	}
 	platformNumber = 0;
-	platforms[i] = SDL_CreateTextureFromSurface(renderer, temp_surface);
-	SDL_DestroySurface(temp_surface);
 
 	if (platforms[i] == nullptr) {
 		return;
 	}
-
-	PSrc[i] = new SDL_Rect;
 	PSrc[i]->x = X;
 	PSrc[i]->y = Y;
 	PSrc[i]->h = YSize;
@@ -737,19 +755,16 @@ void PManager::CreatePlatform(int X, int Y, int XSize, int YSize, SDL_Renderer* 
 	NUMBER_OF_PLATFORMS++;
 }
 
-void PManager::CreateBackgroundPlatform(int x, int y, int XSize, int YSize, SDL_Renderer* renderer) {
+void PManager::CreateBackgroundPlatform(int x, int y, int XSize, int YSize) {
 	if (NUMBER_OF_BPLATFORMS >= MAX_BPLATFORMS) return;
 	int i = NUMBER_OF_BPLATFORMS;
 
-	SDL_Surface* temp_Bsurface = IMG_Load("assets/BStone.png");
-	BPlatforms[i] = SDL_CreateTextureFromSurface(renderer, temp_Bsurface);
-	SDL_DestroySurface(temp_Bsurface);
+	BPlatforms[i] = FWH.findTextureMemory("BackPlat");
 
 	if (BPlatforms[i] == nullptr) {
 		return;
 	}
 
-	BPSrc[i] = new SDL_Rect;
 	BPSrc[i]->x = x;
 	BPSrc[i]->y = y;
 	BPSrc[i]->h = 64;
@@ -757,17 +772,16 @@ void PManager::CreateBackgroundPlatform(int x, int y, int XSize, int YSize, SDL_
 	NUMBER_OF_BPLATFORMS++;
 }
 
-void CreateOre(int x, int y, int XSize, int YSize, SDL_Renderer* renderer) {
+void CreateOre(int x, int y, int XSize, int YSize) {
 	if (NUMBER_OF_ORES >= 180) return;
 	int i = NUMBER_OF_ORES;
 
-	ores[i] = IMG_LoadTexture(renderer, "assets/TinOre.png");
+	ores[i] = FWH.findTextureMemory("Tinore");
 	if (ores[i] == nullptr) {
 		SDL_Log("Problem rendering ore");
 		return;
 	}
 
-	oreSrc[i] = new SDL_FRect;
 	oreSrc[i]->x = x;
 	oreSrc[i]->y = y;
 	oreSrc[i]->h = YSize;
@@ -776,7 +790,7 @@ void CreateOre(int x, int y, int XSize, int YSize, SDL_Renderer* renderer) {
 	NUMBER_OF_ORES++;
 }
 
-void CreateCoin(int x, int y, int XSize, int YSize, SDL_Renderer* renderer) {
+void CreateCoin(int x, int y, int XSize, int YSize) {
 	for (int i = 0; i < NUMBER_OF_TINCOINS; i++) {
 		coinInst[i] = nullptr;
 		coinInst[i] = new TinCoin();
@@ -785,7 +799,7 @@ void CreateCoin(int x, int y, int XSize, int YSize, SDL_Renderer* renderer) {
 		coinInst[i]->CoinW = XSize;
 		coinInst[i]->CoinH = YSize;
 		tinCoins[i] = nullptr;
-		tinCoins[i] = IMG_LoadTexture(renderer, "assets/TinCoin.png");
+		tinCoins[i] = FWH.findTextureMemory("TinCoin");
 		std::uniform_int_distribution<> velX(-10, 10);
 		std::uniform_int_distribution<> velY(-10, 10);
 		coinInst[i]->VelocityX = velX(gen);
@@ -794,14 +808,14 @@ void CreateCoin(int x, int y, int XSize, int YSize, SDL_Renderer* renderer) {
 	}
 }
 
-void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* renderer, int verticleOffset, bool surroundingCheck, int direction) {
+void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOffset, bool surroundingCheck, int direction) {
     float pixelX = x * TILE_SIZE;
     float pixelY = y * TILE_SIZE + verticleOffset;
 
     switch (tileChar) {
     case '#':
 		if (!surroundingCheck) {
-			CreatePlatform(pixelX, pixelY, 64, 64, renderer);
+			CreatePlatform(pixelX, pixelY, 64, 64);
 		}
 		else {
 			switch (direction) {
@@ -822,8 +836,8 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* r
         break;
 	case '-':
 		if (!surroundingCheck) {
-			CreatePlatform(pixelX, pixelY - 32, 64, 32, renderer);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreatePlatform(pixelX, pixelY - 32, 64, 32);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
 		else {
 			switch (direction) {
@@ -844,8 +858,8 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* r
 		break;
 	case '_':
 		if (!surroundingCheck) {
-			CreatePlatform(pixelX, pixelY + 16, 64, 32, renderer);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreatePlatform(pixelX, pixelY + 16, 64, 32);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
 		else {
 			switch (direction) {
@@ -866,7 +880,7 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* r
 		break;
     case '.':
 		if (!surroundingCheck) {
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '>':
@@ -878,7 +892,7 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* r
 			levelRight.w = 64;
 			levelRight.h = 64;
 			gameHand.DebugRects.push_back(levelRight);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '<':
@@ -891,46 +905,46 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* r
 			levelLeft.w = 64;
 			levelLeft.h = 64;
 			gameHand.DebugRects.push_back(levelLeft);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'P':
 		if (!surroundingCheck) {
 			playerGame.ImageX = pixelX;
 			playerGame.ImageY = pixelY - 100;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '*':
 		if (!surroundingCheck) {
-			CreateOre(pixelX, pixelY, 64, 64, renderer);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateOre(pixelX, pixelY, 64, 64);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'V':
 		if (!surroundingCheck) {
 			LevelExitBottom = pixelY;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '^':
 		if (!surroundingCheck) {
 			LevelExitTop = pixelY + 64;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'D':
 		if (!surroundingCheck) {
 			temp_d_entranceX = pixelX;
 			temp_d_entranceY = pixelY;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'U':
 		if (!surroundingCheck) {
 			temp_u_entranceX = pixelX;
 			temp_u_entranceY = pixelY;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '/': {
@@ -954,7 +968,7 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* r
 				decor.broken = false;
 				decors.push_back(decor);
 			}
-			CreateBackgroundPlatform(pixelX, pixelY, 64, 64, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, 64, 64);
 		}
         break;
     }
@@ -979,14 +993,14 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, SDL_Renderer* r
 			else {
 				SDL_Log("No level data found for (%d,%d)", mapX, mapY);
 			}
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE, renderer);
+			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     }
     }
 }
 
-void GameHandler::ReadLevelText(const char* filePath, SDL_Renderer* renderer) {
+void GameHandler::ReadLevelText(const char* filePath) {
 	std::fstream file(filePath);
 	if (!file.is_open()) {
 		SDL_Log("ERROR READING %s", filePath);
@@ -1056,7 +1070,7 @@ void GameHandler::ReadLevelText(const char* filePath, SDL_Renderer* renderer) {
 			platformNumber = computedPlatformNumber;
 
 			// Process the current tile normally (no surroundingCheck).
-			pManager.ProcessTileCharacter(tileChar, static_cast<int>(i), tileY, renderer, verticleOffset, false, 0);
+			pManager.ProcessTileCharacter(tileChar, static_cast<int>(i), tileY, verticleOffset, false, 0);
 		}
 
 		// LevelEnd uses tile count; keep previous behavior but use last processed width
@@ -1075,17 +1089,17 @@ void GameHandler::ReadLevelText(const char* filePath, SDL_Renderer* renderer) {
 	LevelBottom = tileY * 64;
 }
 
-void GameHandler::ChangeLevel(SDL_Renderer* renderer, int deltaX, int deltaY) {
+void GameHandler::ChangeLevel(int deltaX, int deltaY) {
 	cleanValues();
 	mapX += deltaX;
 	mapY += deltaY;
 	CleanLevel();
 	LoadMap();
-	ReadLevelText(filePathBuffer, renderer);
-	setValuesNChange(renderer);
+	ReadLevelText(filePathBuffer);
+	setValuesNChange();
 }
 
-std::pair<bool, int> GameHandler::TouchingRightEdge(SDL_FRect PdestRect, SDL_Renderer* renderer) {
+std::pair<bool, int> GameHandler::TouchingRightEdge(SDL_FRect PdestRect) {
 	if (RightEdgeX != 0 && CanUpdate) {
         // levelRight is stored in world coordinates; adjust to screen coordinates
 		SDL_FRect adjustedLevel = levelRight;
@@ -1104,7 +1118,7 @@ std::pair<bool, int> GameHandler::TouchingRightEdge(SDL_FRect PdestRect, SDL_Ren
 	}
 }
 
-std::pair<bool, int> GameHandler::TouchingLeftEdge(SDL_FRect PdestRect, SDL_Renderer* renderer) {
+std::pair<bool, int> GameHandler::TouchingLeftEdge(SDL_FRect PdestRect) {
 	if (LeftEdgeX != 0 && CanUpdate) {
         // levelLeft is stored in world coordinates; adjust to screen coordinates
 		SDL_FRect adjustedLevel = levelLeft;
@@ -1161,18 +1175,18 @@ void GameHandler::setOffset(int xOffset, int yOffset, std::string direction) {
 	offsetY = cameraYOffset * 64;
 }
 
-std::tuple<int, int, int, int> GameHandler::GameStart(SDL_Renderer* renderer, Player player) {
+std::tuple<int, int, int, int> GameHandler::GameStart(Player player) {
 	cleanValues();
 	auto [money, health, path, progress] = loadGame();
 	LoadMap();
-	ReadLevelText(filePathBuffer, renderer);
-	setValuesOnStart(renderer);
+	ReadLevelText(filePathBuffer);
+	setValuesOnStart();
 	return { money, health, path, progress };
 }
 #pragma endregion
 
 #pragma region CAMERA
-bool GameHandler::ChangeCameraOffsetFront(SDL_Renderer* renderer, float deltaX) {
+bool GameHandler::ChangeCameraOffsetFront(float deltaX) {
 	if (XScrollingLevel == true) { 
 		if (cameraXOffset * 64 >= LevelEnd - (cameraXOffset + 620)) {
 			return false;
@@ -1185,7 +1199,7 @@ bool GameHandler::ChangeCameraOffsetFront(SDL_Renderer* renderer, float deltaX) 
 	}
 }
 
-bool GameHandler::ChangeCameraOffsetBack(SDL_Renderer* renderer, float deltaX) {
+bool GameHandler::ChangeCameraOffsetBack(float deltaX) {
 	if (XScrollingLevel == true) {
 		if (cameraXOffset * 64 <= 0) {
 			return false;
@@ -1248,20 +1262,20 @@ std::pair<bool, bool> GameHandler::ChangeCameraOffsetUp(float playerY, float del
 #pragma endregion
 
 #pragma region DRAWING
-void GameHandler::DrawPlayer(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc) {
-	SDL_RenderTexture(renderer, playerCurrentLoadedSurface, &playerSrc, &playerDest);
+void GameHandler::DrawPlayer(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc) {
+	FWH.addTextureToRenderList({ playerCurrentLoadedSurface, &playerDest, &playerSrc }, 2);
 	if (DEBUG_COLLISION) {
 		SDL_SetRenderDrawColor(renderer, 180, 0, 0, 255);
 		SDL_RenderRect(renderer, &playerDest);
 	}
 }
 
-void GameHandler::DrawEnemy(SDL_Renderer* renderer, SDL_Texture* enemyCurrentLoadedSurface, SDL_FRect enemySrc, SDL_FRect enemyDest, bool flipped) {
+void GameHandler::DrawEnemy(SDL_Texture* enemyCurrentLoadedSurface, SDL_FRect enemySrc, SDL_FRect enemyDest, bool flipped) {
 	if (enemyCurrentLoadedSurface != nullptr) {
-		SDL_RenderTextureRotated(renderer, enemyCurrentLoadedSurface, &enemySrc, &enemyDest, 0, NULL, flipped ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+		FWH.addTextureToRenderList({ enemyCurrentLoadedSurface, &enemyDest, &enemySrc, flipped ? true : false }, 3);
 	}
 }
-void DrawOres(SDL_Renderer* renderer) {
+void DrawOres() {
 	for (int i = 0; i < NUMBER_OF_ORES; i++) {
 		if (ores[i] == nullptr) {
 			continue;
@@ -1271,7 +1285,7 @@ void DrawOres(SDL_Renderer* renderer) {
 		oreRect.x -= cameraXOffset * 64;
 		oreRect.y += cameraYOffset * 64;
 
-		SDL_RenderTexture(renderer, ores[i], NULL, &oreRect);
+		FWH.addTextureToRenderList({ ores[i], &oreRect, NULL }, 5);
 		if (debug_collision) {
 			SDL_SetRenderDrawColor(renderer, 255, 165, 0, 128);
 			SDL_RenderRect(renderer, &oreRect);
@@ -1279,11 +1293,11 @@ void DrawOres(SDL_Renderer* renderer) {
 	}
 }
 
-void GameHandler::DrawHB(SDL_Renderer* renderer) {
-	SDL_RenderTexture(renderer, MainHealthBar, &srcRectMain, &destRectMain);
+void GameHandler::DrawHB() {
+	FWH.addTextureToRenderList({ MainHealthBar, &destRectMain, &srcRectMain }, 8);
 }
 
-void GameHandler::DrawPlatforms(SDL_Renderer* renderer) {
+void GameHandler::DrawPlatforms() {
 	for (int i = 0; i < NUMBER_OF_PLATFORMS; i++) {
 		if (platforms[i] == nullptr) {
 			continue;
@@ -1295,7 +1309,7 @@ void GameHandler::DrawPlatforms(SDL_Renderer* renderer) {
 		destRect.x = (float)PSrc[i]->x - cameraXOffset * 64;
 		destRect.y = (float)PSrc[i]->y + cameraYOffset * 64;
 
-		SDL_RenderTexture(renderer, platforms[i], NULL, &destRect);
+		FWH.addTextureToRenderList({ platforms[i], &destRect, NULL }, 4);
 
 		if (DEBUG_COLLISION) {
 			SDL_SetRenderDrawColor(renderer, 0, 0, 144, 255);
@@ -1304,7 +1318,7 @@ void GameHandler::DrawPlatforms(SDL_Renderer* renderer) {
 	}
 }
 
-void GameHandler::DrawBPlatforms(SDL_Renderer* renderer) {
+void GameHandler::DrawBPlatforms() {
 	for (int i = 0; i < NUMBER_OF_BPLATFORMS; i++) {
 		if (BPlatforms[i] == nullptr) {
 			continue;
@@ -1316,11 +1330,12 @@ void GameHandler::DrawBPlatforms(SDL_Renderer* renderer) {
 		destRect.x = (float)BPSrc[i]->x - cameraXOffset * 64;
 		destRect.y = (float)BPSrc[i]->y + cameraYOffset * 64;
 
+		FWH.addTextureToRenderList({ BPlatforms[i], &destRect, NULL }, 0);
 		SDL_RenderTexture(renderer, BPlatforms[i], NULL, &destRect);
 	}
 }
 
-void drawCoins(SDL_Renderer* renderer) {
+void drawCoins() {
 	for (int i = 0; i < NUMBER_OF_TINCOINS; i++) {
 		if (tinCoins[i] == nullptr) {
 			continue;
@@ -1332,7 +1347,7 @@ void drawCoins(SDL_Renderer* renderer) {
 		destRect.x = coinInst[i]->CoinDest.x - cameraXOffset * 64;
 		destRect.y = coinInst[i]->CoinDest.y + cameraYOffset * 64;
 
-		SDL_RenderTexture(renderer, tinCoins[i], NULL, &destRect);
+		FWH.addTextureToRenderList({ tinCoins[i], &destRect, NULL }, 6);
 		if (debug_collision) {
 			SDL_SetRenderDrawColor(renderer, 0, 255, 0, 128);
 			SDL_RenderRect(renderer, &destRect);
@@ -1340,44 +1355,42 @@ void drawCoins(SDL_Renderer* renderer) {
 	}
 }
 
-void DrawText(SDL_Texture* textTexture, SDL_Renderer* renderer, SDL_FRect* textDestRect, SDL_FRect* textSrcRect) {
-	SDL_RenderTexture(renderer, textTexture, nullptr, textDestRect);
+void DrawText(SDL_Texture* textTexture, SDL_FRect* textDestRect, SDL_FRect* textSrcRect) {
+	FWH.addTextureToRenderList({ textTexture, textDestRect, NULL }, 9);
 }
 
-void DrawIcon(SDL_Texture* CIcon, SDL_Renderer* renderer, SDL_FRect* CIDest) {
-	SDL_RenderTexture(renderer, CIcon, NULL, CIDest);
+void DrawIcon(SDL_Texture* CIcon, SDL_FRect* CIDest) {
+	FWH.addTextureToRenderList({ CIcon, CIDest, NULL }, 10);
 }
 
-void DrawSecondHealthBar(SDL_Renderer* renderer, SDL_Texture* secondHB, SDL_FRect SecondHBSrc) {
-	SDL_RenderTexture(renderer, secondHB, NULL, &SecondHBSrc);
+void DrawSecondHealthBar(SDL_Texture* secondHB, SDL_FRect SecondHBSrc) {
+	FWH.addTextureToRenderList({ secondHB, &SecondHBSrc, NULL }, 7);
 }
 
-void DrawVignette(SDL_Renderer* renderer) {
+void DrawVignette() {
 	SDL_FRect destRect;
 	destRect.x = 0;
 	destRect.y = 0;
 	destRect.w = 640;
 	destRect.h = 512;
-	SDL_RenderTexture(renderer, getVignetteIntensity(), NULL, &destRect);
+	FWH.addTextureToRenderList({ getVignetteIntensity(), &destRect, NULL }, 11);
 }
 
-void DrawDecorations(SDL_Renderer* renderer) {
+void DrawDecorations() {
 	for (int i = 0; i < decors.size(); i++) {
 		SDL_FRect decorRect;
 		decorRect.x = decors[i].x - cameraXOffset * 64 + decorindex[decors[i].d_id].xOffset;
 		decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
 		decorRect.w = decorindex[decors[i].d_id].w;
 		decorRect.h = decorindex[decors[i].d_id].h;
-		SDL_RenderTexture(renderer, decors[i].broken ? decorindex[decors[i].d_id].d_broken_text : decorindex[decors[i].d_id].d_text, NULL, &decorRect);
+		FWH.addTextureToRenderList({ decors[i].broken ? decorindex[decors[i].d_id].d_broken_text : decorindex[decors[i].d_id].d_text , &decorRect, NULL }, 1);
 	}
 }
 
-void GameHandler::MainDraw(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect* CIDest) {
-	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 0);
-	SDL_RenderClear(renderer);
-	DrawBPlatforms(renderer);
-	DrawDecorations(renderer);
-	DrawPlayer(renderer, playerCurrentLoadedSurface, playerSrc, playerDest, SecondHBSrc);
+void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect* CIDest) {
+	DrawBPlatforms();
+	DrawDecorations();
+	DrawPlayer(playerCurrentLoadedSurface, playerSrc, playerDest, SecondHBSrc);
 	for (auto& enemyInst : enemies) {
 
 		if (enemyInst.enemy == nullptr) {
@@ -1391,7 +1404,7 @@ void GameHandler::MainDraw(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoa
 		screenRect.w = enemyInst.enemy->enemyDest.w;
 		enemyInst.enemy->enemyDest = screenRect;
 
-		DrawEnemy(renderer, enemyInst.enemy->enemyCurrentLoadedSurface, enemyInst.enemy->enemySrc, screenRect, enemyInst.enemy->flipped);
+		DrawEnemy(enemyInst.enemy->enemyCurrentLoadedSurface, enemyInst.enemy->enemySrc, screenRect, enemyInst.enemy->flipped);
 
 		if (DEBUG_COLLISION) {
 			SDL_SetRenderDrawColor(renderer, 255, 0, 0, 255);
@@ -1400,14 +1413,14 @@ void GameHandler::MainDraw(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoa
 			SDL_RenderRect(renderer, &enemyInst.enemy->enemyDest);
 		}
 	}
-	DrawPlatforms(renderer);
-	DrawOres(renderer);
-	drawCoins(renderer);
-	DrawSecondHealthBar(renderer, SecondaryHealthBar, SecondHBSrc);
-	DrawHB(renderer);
-	DrawText(text, renderer, &textDest, &textSrc);
-	DrawIcon(CIcon, renderer, CIDest);
-	DrawVignette(renderer);
+	DrawPlatforms();
+	DrawOres();
+	drawCoins();
+	DrawSecondHealthBar(SecondaryHealthBar, SecondHBSrc);
+	DrawHB();
+	DrawText(text, &textDest, &textSrc);
+	DrawIcon(CIcon, CIDest);
+	DrawVignette();
 	if (DEBUG_COLLISION) {
 		SDL_SetRenderDrawColor(renderer, 125, 125, 125, 255);
 		for (auto& rect : DebugRects) {
@@ -1424,31 +1437,29 @@ void GameHandler::MainDraw(SDL_Renderer* renderer, SDL_Texture* playerCurrentLoa
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 		SDL_RenderFillRect(renderer, &boxRect);
 	}
-	SDL_RenderPresent(renderer);
+	FWH.renderAll();
 }
 
-void GameHandler::RelieveTextures(SDL_Renderer* renderer, int money, int health, int path, int progress) {
+void GameHandler::RelieveTextures(int money, int health, int path, int progress) {
 	CanUpdate = false;
 	SDL_RenderClear(renderer);
 
 	// Platforms
-	for (int i = 0; i < MAX_PLATFORMS; ++i) {
+	/*for (int i = 0; i < MAX_PLATFORMS; ++i) {
 		if (platforms[i]) {
-			SDL_DestroyTexture(platforms[i]);
 			platforms[i] = nullptr;
 		}
 		if (PSrc[i]) { delete PSrc[i]; PSrc[i] = nullptr; }
-	}
+	}*/
 	NUMBER_OF_PLATFORMS = 0;
 
 	// Background platforms
-	for (int i = 0; i < MAX_BPLATFORMS; ++i) {
+	/*for (int i = 0; i < MAX_BPLATFORMS; ++i) {
 		if (BPlatforms[i]) {
-			SDL_DestroyTexture(BPlatforms[i]);
 			BPlatforms[i] = nullptr;
 		}
 		if (BPSrc[i]) { delete BPSrc[i]; BPSrc[i] = nullptr; }
-	}
+	}*/
 	NUMBER_OF_BPLATFORMS = 0;
 
 	// Enemies
@@ -1462,38 +1473,29 @@ void GameHandler::RelieveTextures(SDL_Renderer* renderer, int money, int health,
 	enemyCount = 0;
 
 	// Ores
-	for (int i = 0; i < 180; ++i) {
+	/*for (int i = 0; i < 180; ++i) {
 		if (ores[i]) {
-			SDL_DestroyTexture(ores[i]);
 			ores[i] = nullptr;
 		}
 		if (oreSrc[i]) { delete oreSrc[i]; oreSrc[i] = nullptr; }
-	}
+	}*/
 	NUMBER_OF_ORES = 0;
 
 	// Coins
 	for (int i = 0; i < 500; ++i) {
-		if (tinCoins[i]) {
-			SDL_DestroyTexture(tinCoins[i]);
+		/*if (tinCoins[i]) {
 			tinCoins[i] = nullptr;
-		}
+		}*/
 		if (coinInst[i]) { delete coinInst[i]; coinInst[i] = nullptr; }
 		tinCoinSrc[i] = {};
 	}
 	NUMBER_OF_TINCOINS = 0;
-
-	for (int i = 0; i < decorindex.size(); i++) {
-		SDL_DestroyTexture(decorindex[i].d_text);
-	}
-	SDL_DestroyTexture(vignette1);
-	SDL_DestroyTexture(vignette2);
-	SDL_DestroyTexture(vignette3);
 	saveGame(money, health, path, progress);
 }
 #pragma endregion
 
 #pragma region ENTITY MANAGEMENT
-void GameHandler::GameUpdate(SDL_Renderer* renderer) {
+void GameHandler::GameUpdate() {
 	if (CanUpdate) {
 
 		playerGame = GameHandler::playergame;
@@ -1517,7 +1519,7 @@ void GameHandler::GameUpdate(SDL_Renderer* renderer) {
 					continue;
 				}
 
-				enemies[i].enemy->handleCarrot(150, 1, playerGame, renderer, enemies[i].enemyID, cameraXOffset, cameraYOffset);
+				enemies[i].enemy->handleCarrot(150, 1, playerGame, enemies[i].enemyID, cameraXOffset, cameraYOffset);
 
 				if (enemies[i].enemyHealth <= 0 && !enemies[i].enemyDead) {
 					enemies[i].enemy->ResetTimer();
@@ -1527,7 +1529,7 @@ void GameHandler::GameUpdate(SDL_Renderer* renderer) {
 
 				if (!enemies[i].enemy->Alive) {
 					NUMBER_OF_TINCOINS += enemies[i].enemyCoinDrops;
-					CreateCoin(enemies[i].enemy->carrotX, enemies[i].enemy->carrotY, 25, 25, renderer);
+					CreateCoin(enemies[i].enemy->carrotX, enemies[i].enemy->carrotY, 25, 25);
 					delete enemies[i].enemy;
 					enemies[i].enemy = nullptr;
 					NUMBER_OF_ENTITIES--;
@@ -1573,7 +1575,7 @@ void GameHandler::CheckForEnemyHit(SDL_FRect pDest, bool flipped, Player &player
 	return;
 }
 
-std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const int damage, SDL_FRect pDest, SDL_Renderer* renderer) {
+std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const int damage, SDL_FRect pDest) {
 	bool hit_occured = false;
 	const char* hitType = "Null";
 
@@ -1633,7 +1635,7 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 				std::uniform_int_distribution<> coinAMNT(3, 10);
 				int coins = coinAMNT(gen);
 				NUMBER_OF_TINCOINS += coins;
-				CreateCoin(coinRect.x, coinRect.y, 25, 25, renderer);
+				CreateCoin(coinRect.x, coinRect.y, 25, 25);
 			}
 			hitType = "tinOre";
 			hit_occured = true;
@@ -1655,7 +1657,7 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 	return std::make_pair(hit_occured, hitType);
 }
 
-void GameHandler::CheckForCoinOverlap(SDL_FRect* pDest, SDL_Renderer* renderer) {
+void GameHandler::CheckForCoinOverlap(SDL_FRect* pDest) {
 	bool Overlapped = false;
 	int tinCoinsPickedUp = 0;
 	for (int i = 0; i < NUMBER_OF_TINCOINS; i++) {

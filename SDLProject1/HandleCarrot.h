@@ -14,25 +14,25 @@ class Player;
 class GameHandler;
 
 struct attackEffectStruct {
-	bool doesKnockback;
-	int knockY;
-	int knockX;
-	int damage;
-	int maxCooldown;
+	bool doesKnockback = false;
+	int knockY = 0;
+	int knockX = 0;
+	int damage = 0;
+	int maxCooldown = 0;
 };
 
 struct EnemyAnimStruct {
-	int frames;
-	int frame_width;
-	int frame_height;
-	SDL_Texture* animation_fp;
-	int frame_delay;
+	int frames = 0;
+	int frame_width = 0;
+	int frame_height = 0;
+	SDL_Texture* animation_fp = nullptr;
+	int frame_delay = 0;
 };
 
 struct specialAttackStruct {
-	SDL_FRect hitBox;
-	EnemyAnimStruct animation;
-	attackEffectStruct effect;
+	SDL_FRect hitBox = {};
+	EnemyAnimStruct animation = {};
+	attackEffectStruct effect = {};
 };
 struct EnemyAnims {
 	struct NormalAnims {
@@ -50,7 +50,7 @@ class Enemy {
 public:
 	int carrotY = -10;
 	int carrotX = 300;
-	bool hurt;
+	bool hurt = false;
 	bool flipped = false;
 	int HurtCooldown = 0;
 	const int MaxHurtCooldown = 16;
@@ -61,17 +61,17 @@ public:
 	bool isDead = false;
 	float Health = 100;
 	int velocityX = 0;
-	SDL_Texture* enemyCurrentLoadedSurface;
-	SDL_FRect enemySrc;
-	SDL_FRect enemyDest;
+	SDL_Texture* enemyCurrentLoadedSurface = nullptr;
+	SDL_FRect enemySrc = {};
+	SDL_FRect enemyDest = {};
 
 	// Animation
 	int Frametimer = 0;
 	int Currentframe = 0;
-	int FrameWidth;
-	int FrameHeight;
+	int FrameWidth = 0;
+	int FrameHeight = 0;
 	int Delay = 5;
-	EnemyAnims animations;
+	EnemyAnims animations = {};
 
 	// Attack
 	int attackCooldown = 75;
@@ -87,23 +87,23 @@ public:
 	int KVelX = 0;
 	int KVelY = 0;
 
-	void handleCarrot(int GroundY, int Gravity, Player &player, SDL_Renderer* Renderer, int EnemyID, int xOffset, int yOffset);
+	void handleCarrot(int GroundY, int Gravity, Player& player, int EnemyID, int xOffset, int yOffset);
 
-	void HandleSM(int EnemyID, SDL_Renderer* renderer);
+	void HandleSM(int EnemyID);
 
 	bool checkForHitCarrotSide(SDL_FRect playerDest, bool flipped, std::string EnemyType);
 
-	bool checkForHitPlayerSide(SDL_FRect playerRect, bool flipped, Player &player);
+	bool checkForHitPlayerSide(SDL_FRect playerRect, bool flipped, Player& player);
 
-	void handler(SDL_FRect playerRect, bool flipped, Player &player);
+	void handler(SDL_FRect playerRect, bool flipped, Player& player);
 
 	void updateCooldown();
 
-	void StateMachine(const int frames, const int Frame_Width, const int Frame_Height, SDL_Texture* filepath, const int Frame_Delay, SDL_Renderer* renderer);
+	void StateMachine(const int frames, const int Frame_Width, const int Frame_Height, SDL_Texture* filepath, const int Frame_Delay);
 
 	void ResetTimer();
 
-	void SetUp(SDL_Renderer* renderer, int EnemyID);
+	void SetUp(int EnemyID);
 
 	void SetDead();
 
