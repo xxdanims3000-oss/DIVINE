@@ -2,9 +2,9 @@
 #include <SDL3_image/SDL_image.h>
 #include <iostream>
 #include <stdio.h>
-#include "GlobalVariables.h"
 #include "HealthBar.h"
 #include "Tools.h"
+#include "sarfl.h"
 
 SDL_Texture* MainHealthBar = nullptr;
 SDL_Texture* SecondaryHealthBar = nullptr;

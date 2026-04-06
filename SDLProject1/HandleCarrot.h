@@ -8,7 +8,7 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "GlobalVariables.h"
+#include "sarfl.h"
 
 class Player;
 class GameHandler;

@@ -30,6 +30,8 @@ public:
 
 	bool ScrollingLevelYMaxxed = false;
 
+	bool doneTransitioningX = false;
+
 	bool levelLoading = true;
 
 	Player playergame;

@@ -11,13 +11,11 @@
 #include "HandleCarrot.h"
 #include "Player.h"
 #include "GameHandler.h"
-#include "SoundHandlerHeader.h"
-#include "GlobalVariables.h"
 #include "HealthBar.h"
 #include "PlatformManager.h"
 #include "Tin_Coin.h"
 #include "LevelDatas.h"
-#include "arfl.h"
+#include "sarfl.h"
 #pragma endregion
 
 #pragma region VARIABLES, STRUCTS, AND CONTAINERS
@@ -31,8 +29,6 @@ int NUMBER_OF_TINCOINS = 0;
 int previousIndexEnemy = -1;
 int previousIndexDecor = -1;
 int OreIndex = 0;
-const int MAX_PLATFORMS = 800;
-const int MAX_BPLATFORMS = 800;
 int temp_d_entranceY = 0;
 int temp_d_entranceX = 0;
 int temp_u_entranceY = 0;
@@ -67,6 +63,7 @@ struct EnemyStruct {
 	int enemyCoinDrops = 0;
 };
 std::vector<EnemyStruct> enemies = {};
+std::string level = "";
 // Other Classes
 std::random_device rd;
 std::mt19937 gen(rd());
@@ -98,13 +95,11 @@ SDL_FRect levelRight = {};
 SDL_FRect levelLeft = {};
 
 //Platforms
-int NUMBER_OF_PLATFORMS = 0;
-int NUMBER_OF_BPLATFORMS = 0;
 int platformNumber = 0;
-SDL_Texture* platforms[MAX_PLATFORMS] = {};
-SDL_Texture* BPlatforms[MAX_BPLATFORMS] = {};
-SDL_Rect* BPSrc[MAX_BPLATFORMS] = {};
-SDL_Rect* PSrc[MAX_PLATFORMS] = {};
+std::vector<SDL_FRect> BPDest = {};
+std::vector<SDL_FRect> PDest = {};
+std::vector<SDL_FRect> Psrc = {};
+std::vector<SDL_FRect> BPsrc = {};
 
 //Ores
 SDL_Texture* ores[180] = {};
@@ -175,33 +170,30 @@ void GameHandler::addFRectToDebug(SDL_FRect frect) {
 
 
 std::tuple<std::string, int, int, int> getEnemyInfo(int enemyIndex) {
-	for (int i = 0; i < all_levels.size(); i++) {
-		if (std::make_pair(mapX, mapY) == std::make_pair(all_levels[i].levelX, all_levels[i].levelY)) {
-			for (int i2 = 0; i2 < all_levels[i].ed.enemy_ids.size(); i2++) {
-				if (i2 == enemyIndex) {
-					return std::make_tuple(all_levels[i].ed.enemy_names[i2], all_levels[i].ed.enemy_ids[i2], all_levels[i].ed.enemy_healths[i2], all_levels[i].ed.enemy_coins[i2]);
-				}
+	if (all_levels.find(level) != all_levels.end()) {
+		for (int i2 = 0; i2 < all_levels[level].ed.enemy_ids.size(); i2++) {
+			LevelData ld = all_levels[level];
+			if (i2 == enemyIndex) {
+				return std::make_tuple(ld.ed.enemy_names[i2], ld.ed.enemy_ids[i2], ld.ed.enemy_healths[i2], ld.ed.enemy_coins[i2]);
 			}
 		}
 	}
 }
 
 std::tuple<int, bool, int> getDecorInfo(int decorIndex) {
-	for (int i = 0; i < all_levels.size(); i++) {
-		if (std::make_pair(mapX, mapY) == std::make_pair(all_levels[i].levelX, all_levels[i].levelY)) {
-			for (int j = 0; j < all_levels[i].dd.decoration_ids.size(); j++) {
-				if (j == decorIndex) {
-					return std::make_tuple(all_levels[i].dd.decoration_ids[j], all_levels[i].dd.breakable[j], all_levels[i].dd.event_ids[j]);
-				}
+	if (all_levels.find(level) != all_levels.end()) {
+		for (int j = 0; j < all_levels[level].dd.decoration_ids.size(); j++) {
+			LevelData ld = all_levels[level];
+			if (j == decorIndex) {
+				return std::make_tuple(ld.dd.decoration_ids[j], ld.dd.breakable[j], ld.dd.event_ids[j]);
 			}
 		}
 	}
 }
 
 SDL_Texture* getVignetteIntensity() {
-	for (int i = 0; i < all_levels.size(); i++) {
-		if (std::make_pair(mapX, mapY) == std::make_pair(all_levels[i].levelX, all_levels[i].levelY)) {
-			switch (all_levels[i].vignetteIntensity) {
+	if (all_levels.find(level) != all_levels.end()) {
+		switch (all_levels[level].vignetteIntensity) {
 			case 1:
 				return vignette1;
 				break;
@@ -211,9 +203,9 @@ SDL_Texture* getVignetteIntensity() {
 			case 3:
 				return vignette3;
 				break;
-			}
 		}
 	}
+
 }
 
 void GameHandler::toggleYTrans() {
@@ -329,6 +321,7 @@ std::tuple<int, int, int, int> loadGame() {
 void GameHandler::cleanValues() {
 	CanUpdate = false;
 	doneTransitioningY = false;
+	doneTransitioningX = false;
 	levelLoading = true;
 	playerLanded = false;
 	loadTimer = 0;
@@ -354,40 +347,87 @@ void GameHandler::cleanValues() {
 }
 
 void allocateTextureMemoryOnStart() {
+	#pragma region MISC
 	ARFL.allocateTextureMemory("Vignette1", "assets/Vignette_intensity_1.png");
 	ARFL.allocateTextureMemory("Vignette2", "assets/Vignette_intensity_2.png");
 	ARFL.allocateTextureMemory("Vignette3", "assets/Vignette_intensity_3.png");
 	ARFL.allocateTextureMemory("Crystal1", "assets/decoration/open/Crystal1.png");
 	ARFL.allocateTextureMemory("Crystal1Broken", "assets/decoration/open/breakables/Crystal1_Broken.png");
-	ARFL.allocateTextureMemory("BackPlat", "assets/BStone.png");
 	ARFL.allocateTextureMemory("Tinore", "assets/TinOre.png");
-	#pragma region PLATFORM ALLOCATION
-	ARFL.allocateTextureMemory("1111", "assets/platforms/1111.png");
-	ARFL.allocateTextureMemory("1011", "assets/platforms/1011.png");
-	ARFL.allocateTextureMemory("0001", "assets/platforms/0001.png");
-	ARFL.allocateTextureMemory("0010", "assets/platforms/0010.png");
-	ARFL.allocateTextureMemory("0100", "assets/platforms/0100.png");
-	ARFL.allocateTextureMemory("0111", "assets/platforms/0111.png");
-	ARFL.allocateTextureMemory("1000", "assets/platforms/1000.png");
-	ARFL.allocateTextureMemory("1101", "assets/platforms/1101.png");
-	ARFL.allocateTextureMemory("1110", "assets/platforms/1110.png");
-	ARFL.allocateTextureMemory("0011", "assets/platforms/0011.png");
-	ARFL.allocateTextureMemory("0101", "assets/platforms/0101.png");
-	ARFL.allocateTextureMemory("0110", "assets/platforms/0110.png");
-	ARFL.allocateTextureMemory("1001", "assets/platforms/1001.png");
-	ARFL.allocateTextureMemory("1010", "assets/platforms/1010.png");
-	ARFL.allocateTextureMemory("1100", "assets/platforms/1100.png");
-	ARFL.allocateTextureMemory("0000", "assets/platforms/0000.png");
-#pragma endregion
+	ARFL.allocateTextureMemory("TinCoin", "assets/TinCoin.png");
+	ARFL.allocateTextureMemory("SecondaryHB", "assets/HealthBarSecondary.png");
+	#pragma endregion
+
+	#pragma region ATLASES
+	ARFL.allocateTextureMemory("PlatformsAMAtlas", "assets/platforms/PlatformsAM_atlas.png");
+	#pragma endregion
+
+	#pragma region PLAYER
+	ARFL.allocateTextureMemory("JumpN", "assets/Normal_Jump_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("JumpF", "assets/Flipped_Jump_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("FallN", "assets/Normal_Fall_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("FallF", "assets/Flipped_Fall_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("WalkN", "assets/Normal_Movement_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("WalkF", "assets/Flipped_Movement_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("AttackN", "assets/Normal_Attack_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("AttackF", "assets/Flipped_Attack_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("AirUpAttackN", "assets/Normal_AirUpAttack_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("AirUpAttackF", "assets/Flipped_AirUpAttack_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("GroundUpAttackN", "assets/Normal_GroundUpAttack_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("GroundUpAttackF", "assets/Flipped_GroundUpAttack_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("moneyTexture", "assets/TinCoin.png");
+	#pragma endregion
+
+	#pragma region ENEMIES
+	ARFL.allocateTextureMemory("DeathStalkerWalk", "assets/Normal_Movement_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerHurt", "assets/Normal_Hurt_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerDead", "assets/Normal_Dead_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerAttack", "assets/Normal_Attack_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("RockapillerWalk", "assets/Normal_Movement_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerHurt", "assets/Normal_Hurt_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerDead", "assets/Normal_Dead_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerAttack", "assets/Normal_Attack_SS_Rockapiller.png");
+	#pragma endregion
+
+	#pragma region LEVEL
+	ARFL.allocateTextureMemory("fore1-2", "assets/foregrounds/foregroundTC1-2.png");
+	ARFL.allocateTextureMemory("back1-2", "assets/backgrounds/BackTC1-2.png");
+	ARFL.allocateTextureMemory("foreTC", "assets/foregrounds/foregroundTCGeneric.png");
+	ARFL.allocateTextureMemory("backTC", "assets/backgrounds/BackgroundTCGeneric.png");
+	ARFL.allocateTextureMemory("back1-3", "assets/backgrounds/BackgroundTC1-3.png");
+	ARFL.allocateTextureMemory("fore1-3", "assets/foregrounds/foregroundTC1-3.png");
+	#pragma endregion
+}
+
+void addAtlasPositions() {
+	#pragma region PLATFORMS
+	ARFL.addPositionToAtlas("1111", { 0, 0, 63, 62 });
+	ARFL.addPositionToAtlas("1110", { 64, 0, 63, 62 });
+	ARFL.addPositionToAtlas("1101", { 128, 0, 63, 62 });
+	ARFL.addPositionToAtlas("1100", { 192, 0, 63, 62 });
+	ARFL.addPositionToAtlas("1011", { 0, 64, 63, 62 });
+	ARFL.addPositionToAtlas("1010", { 64, 64, 63, 62 });
+	ARFL.addPositionToAtlas("1001", { 128, 64, 63, 62 });
+	ARFL.addPositionToAtlas("1000", { 192, 64, 63, 62 });
+	ARFL.addPositionToAtlas("0111", { 0, 128, 63, 62 });
+	ARFL.addPositionToAtlas("0110", { 64, 128, 63, 62 });
+	ARFL.addPositionToAtlas("0101", { 128, 128, 63, 62 });
+	ARFL.addPositionToAtlas("0100", { 192, 128, 63, 62 });
+	ARFL.addPositionToAtlas("0011", { 0, 192, 63, 62 });
+	ARFL.addPositionToAtlas("0010", { 64, 192, 63, 62 });
+	ARFL.addPositionToAtlas("0001", { 128, 192, 63, 62 });
+	ARFL.addPositionToAtlas("0000", { 192, 192, 63, 62 });
+	ARFL.addPositionToAtlas("BackPlat", { 0, 256, 63, 63 });
+	#pragma endregion
 }
 
 void setValuesOnStart() {
 	decorindex.insert({ 1, {ARFL.findTextureMemory("Crystal1"), ARFL.findTextureMemory("Crystal1Broken"), 100, 100, 0, 35}});
-	LevelData ld;
-	for (auto& data : all_levels) {
-		if (std::make_pair(mapX, mapY) == std::make_pair(data.levelX, data.levelY)) {
-			maxYChecks = data.maxYChecks;
-		}
+	vignette1 = ARFL.findTextureMemory("Vignette1");
+	vignette2 = ARFL.findTextureMemory("Vignette2");
+	vignette3 = ARFL.findTextureMemory("Vignette3");
+	if (all_levels.find(level) != all_levels.end()) {
+		maxYChecks = all_levels[level].maxYChecks;
 	}
 	for (int i = 0; i < NUMBER_OF_ENTITIES; ++i) {
 		if (enemies[i].enemy == nullptr) {
@@ -404,11 +444,8 @@ void setValuesOnStart() {
 }
 
 void GameHandler::setValuesNChange() {
-	LevelData ld;
-	for (auto& data : all_levels) {
-		if (std::make_pair(mapX, mapY) == std::make_pair(data.levelX, data.levelY)) {
-			maxYChecks = data.maxYChecks;
-		}
+	if (all_levels.find(level) != all_levels.end()) {
+		maxYChecks = all_levels[level].maxYChecks;
 	}
 	DownEntranceX = temp_d_entranceX;
 	temp_d_entranceX = 0;
@@ -436,18 +473,12 @@ void GameHandler::setValuesNChange() {
 
 #pragma region LEVEL
 void CleanLevel() {
-	for (int i = 0; i < MAX_PLATFORMS; ++i) {
-		if (platforms[i]) { platforms[i] = nullptr; }
-		if (PSrc[i]) { delete PSrc[i]; PSrc[i] = nullptr; }
-	}
-	NUMBER_OF_PLATFORMS = 0;
+	PDest.clear();
+	Psrc.clear();
 
 	// Background platforms
-	for (int i = 0; i < MAX_BPLATFORMS; ++i) {
-		if (BPlatforms[i]) { BPlatforms[i] = nullptr; }
-		if (BPSrc[i]) { delete BPSrc[i]; BPSrc[i] = nullptr; }
-	}
-	NUMBER_OF_BPLATFORMS = 0;
+	BPDest.clear();
+	BPDest.clear();
 
 	// Enemies
 	for (int i = 0; i < enemies.size(); ++i) {
@@ -481,18 +512,12 @@ void CleanLevel() {
 }
 
 void CleanLevelForScrolling() {
-	for (int i = 0; i < MAX_PLATFORMS; ++i) {
-		if (platforms[i]) { SDL_DestroyTexture(platforms[i]); platforms[i] = nullptr; }
-		if (PSrc[i]) { delete PSrc[i]; PSrc[i] = nullptr; }
-	}
-	NUMBER_OF_PLATFORMS = 0;
+	PDest.clear();
+	Psrc.clear();
 
 	// Background platforms
-	for (int i = 0; i < MAX_BPLATFORMS; ++i) {
-		if (BPlatforms[i]) { SDL_DestroyTexture(BPlatforms[i]); BPlatforms[i] = nullptr; }
-		if (BPSrc[i]) { delete BPSrc[i]; BPSrc[i] = nullptr; }
-	}
-	NUMBER_OF_BPLATFORMS = 0;
+	BPDest.clear();
+	BPDest.clear();
 
 	// Enemies
 	for (int i = 0; i < enemies.size(); ++i) {
@@ -549,7 +574,7 @@ void LoadMap() {
 #pragma region PLATFORM COLLISION
 std::pair<bool, int> GameHandler::CheckForPlayerPlatformOverlapX(SDL_FRect dest, bool flipped) {
 	bool Overlapped = false;
-	SDL_Rect newDestRect;
+	SDL_FRect newDestRect;
 	newDestRect.w = dest.w / 2;
 	if (flipped) {
 		newDestRect.x = dest.x + 30;
@@ -566,13 +591,13 @@ std::pair<bool, int> GameHandler::CheckForPlayerPlatformOverlapX(SDL_FRect dest,
 	newerDestRect.y = newDestRect.y;
 	newerDestRect.h = newDestRect.h;
 	DebugRects.push_back(newerDestRect);
-	for (int i = 0; i < NUMBER_OF_PLATFORMS; i++) {
-		SDL_Rect adjustedPlatformRect;
-		adjustedPlatformRect.x = PSrc[i]->x - static_cast<int>(cameraXOffset * TILE_SIZE);
-		adjustedPlatformRect.y = PSrc[i]->y + static_cast<int>(cameraYOffset * TILE_SIZE);
-		adjustedPlatformRect.w = PSrc[i]->w;
-		adjustedPlatformRect.h = PSrc[i]->h;
-		if (SDL_HasRectIntersection(&newDestRect, &adjustedPlatformRect)) {
+	for (SDL_FRect &dest : PDest) {
+		SDL_FRect adjustedPlatformRect;
+		adjustedPlatformRect.x = dest.x - static_cast<int>(cameraXOffset * TILE_SIZE);
+		adjustedPlatformRect.y = dest.y + static_cast<int>(cameraYOffset * TILE_SIZE);
+		adjustedPlatformRect.w = dest.w;
+		adjustedPlatformRect.h = dest.h;
+		if (SDL_HasRectIntersectionFloat(&newDestRect, &adjustedPlatformRect)) {
 			Overlapped = true;
 			return std::make_pair(Overlapped, adjustedPlatformRect.x);
 		}
@@ -583,7 +608,7 @@ std::pair<bool, int> GameHandler::CheckForPlayerPlatformOverlapX(SDL_FRect dest,
 std::pair<bool, int> GameHandler::CheckForMiscPlatformOverlapX(SDL_FRect dest, bool NeedsHalved, bool flipped)
 {
 	bool Overlapped = false;
-	SDL_Rect newDestRect;
+	SDL_FRect newDestRect;
 
 	newDestRect.w = dest.w / 2;
 	newDestRect.h = dest.h - 20;
@@ -596,15 +621,15 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformOverlapX(SDL_FRect dest, b
 	newDestRect.y = dest.y;
 
 
-	for (int i = 0; i < NUMBER_OF_PLATFORMS; i++) {
+	for (SDL_FRect &dest : PDest) {
 
-		SDL_Rect adjustedPlatformRect;
-		adjustedPlatformRect.x = PSrc[i]->x;
-		adjustedPlatformRect.y = PSrc[i]->y;
-		adjustedPlatformRect.w = PSrc[i]->w;
-		adjustedPlatformRect.h = PSrc[i]->h;
+		SDL_FRect adjustedPlatformRect;
+		adjustedPlatformRect.x = dest.x;
+		adjustedPlatformRect.y = dest.y;
+		adjustedPlatformRect.w = dest.w;
+		adjustedPlatformRect.h = dest.h;
 
-		if (SDL_HasRectIntersection(&newDestRect, &adjustedPlatformRect)) {
+		if (SDL_HasRectIntersectionFloat(&newDestRect, &adjustedPlatformRect)) {
 			return std::make_pair(true, adjustedPlatformRect.x);
 		}
 	}
@@ -614,24 +639,11 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformOverlapX(SDL_FRect dest, b
 
 
 std::pair<bool, int> GameHandler::CheckForPlayerPlatformOverlap(SDL_FRect playerDest, int velocityY) {
-	SDL_Rect newPDest;
-	newPDest.h = playerDest.h / 2;
-	newPDest.w = playerDest.w - 55;
-	newPDest.x = playerDest.x + 31;
-	newPDest.y = playerDest.y + newPDest.h * 2;
-
 	SDL_FRect FPDest;
 	FPDest.h = playerDest.h / 2;
 	FPDest.w = playerDest.w - 55;
 	FPDest.x = playerDest.x + 31;
 	FPDest.y = playerDest.y + FPDest.h * 2;
-
-	SDL_Rect headBox = {
-		playerDest.x + 31,
-		playerDest.y + 10,
-		playerDest.w - 55,
-		6
-	};
 
 	SDL_FRect FHeadBox = {
 		playerDest.x + 31,
@@ -645,18 +657,17 @@ std::pair<bool, int> GameHandler::CheckForPlayerPlatformOverlap(SDL_FRect player
 
 	bool Overlapped = false;
 	int i1 = 0;
-	for (int i = 0; i < NUMBER_OF_PLATFORMS; i++) {
-		i1 = i;
-		SDL_Rect adjustedPlatformRect;
-		adjustedPlatformRect.x = PSrc[i]->x - static_cast<int>(cameraXOffset * TILE_SIZE);
-		adjustedPlatformRect.y = PSrc[i]->y + static_cast<int>(cameraYOffset * TILE_SIZE);
-		adjustedPlatformRect.w = PSrc[i]->w;
-		adjustedPlatformRect.h = PSrc[i]->h;
-		if (SDL_HasRectIntersection(&newPDest, &adjustedPlatformRect) && !SDL_HasRectIntersection(&headBox, &adjustedPlatformRect)) {
+	for (SDL_FRect dest : PDest) {
+		SDL_FRect adjustedPlatformRect;
+		adjustedPlatformRect.x = dest.x - static_cast<int>(cameraXOffset * TILE_SIZE);
+		adjustedPlatformRect.y = dest.y + static_cast<int>(cameraYOffset * TILE_SIZE);
+		adjustedPlatformRect.w = dest.w;
+		adjustedPlatformRect.h = dest.h;
+		if (SDL_HasRectIntersectionFloat(&FPDest, &adjustedPlatformRect) && !SDL_HasRectIntersectionFloat(&FHeadBox, &adjustedPlatformRect)) {
 			Overlapped = true;
 			return std::make_pair(true, adjustedPlatformRect.y);
 		}
-		else if (SDL_HasRectIntersection(&headBox, &adjustedPlatformRect)) {
+		else if (SDL_HasRectIntersectionFloat(&FHeadBox, &adjustedPlatformRect)) {
 			return std::make_pair(true, 1);
 		}
 	}
@@ -666,7 +677,7 @@ std::pair<bool, int> GameHandler::CheckForPlayerPlatformOverlap(SDL_FRect player
 }
 
 std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
-	SDL_Rect newMDest;
+	SDL_FRect newMDest;
 	newMDest.h = Dest.h;
 	newMDest.w = Dest.w;
 	newMDest.x = Dest.x;
@@ -674,16 +685,16 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 
 	bool overlapped = false;
 	int bestY = 1000;
-	for (int i = 0; i < NUMBER_OF_PLATFORMS; i++) {
-		SDL_Rect adjustedPlatformRect;
-		adjustedPlatformRect.x = PSrc[i]->x;
-		adjustedPlatformRect.y = PSrc[i]->y;
-		adjustedPlatformRect.w = PSrc[i]->w;
-		adjustedPlatformRect.h = PSrc[i]->h;
-		if (SDL_HasRectIntersection(&newMDest, &adjustedPlatformRect)) {
+	for (SDL_FRect dest : PDest) {
+		SDL_FRect adjustedPlatformRect;
+		adjustedPlatformRect.x = dest.x;
+		adjustedPlatformRect.y = dest.y;
+		adjustedPlatformRect.w = dest.w;
+		adjustedPlatformRect.h = dest.h;
+		if (SDL_HasRectIntersectionFloat(&newMDest, &adjustedPlatformRect)) {
 			overlapped = true;
-			if (PSrc[i]->y < bestY) {
-				bestY = PSrc[i]->y;
+			if (dest.y < bestY) {
+				bestY = dest.y;
 			}
 		}
 	}
@@ -693,88 +704,62 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 
 #pragma region LEVEL, READING, & CREATION
 void PManager::CreatePlatform(int X, int Y, int XSize, int YSize) {
-	// if something goes wrong, erase all code in this function.
-	if (NUMBER_OF_PLATFORMS >= MAX_PLATFORMS) return;
-	int i = NUMBER_OF_PLATFORMS;
-
 	switch (platformNumber) {
 	case 1111:
-		platforms[i] = ARFL.findTextureMemory("1111");
+		Psrc.push_back(ARFL.findAtlasPosition("1111"));
 		break;
 	case 1011:
-		platforms[i] = ARFL.findTextureMemory("1011");
+		Psrc.push_back(ARFL.findAtlasPosition("1011"));
 		break;
 	case 1:
-		platforms[i] = ARFL.findTextureMemory("0001");
+		Psrc.push_back(ARFL.findAtlasPosition("0001"));
 		break;
 	case 10:
-		platforms[i] = ARFL.findTextureMemory("0010");
+		Psrc.push_back(ARFL.findAtlasPosition("0010"));
 		break;
 	case 100:
-		platforms[i] = ARFL.findTextureMemory("0100");
+		Psrc.push_back(ARFL.findAtlasPosition("0100"));
 		break;
 	case 111:
-		platforms[i] = ARFL.findTextureMemory("0111");
+		Psrc.push_back(ARFL.findAtlasPosition("0111"));
 		break;
 	case 1000:
-		platforms[i] = ARFL.findTextureMemory("1000");
+		Psrc.push_back(ARFL.findAtlasPosition("1000"));
 		break;
 	case 1101:
-		platforms[i] = ARFL.findTextureMemory("1101");
+		Psrc.push_back(ARFL.findAtlasPosition("1101"));
 		break;
 	case 1110:
-		platforms[i] = ARFL.findTextureMemory("1110");
+		Psrc.push_back(ARFL.findAtlasPosition("1110"));
 		break;
 	case 11:
-		platforms[i] = ARFL.findTextureMemory("0011");
+		Psrc.push_back(ARFL.findAtlasPosition("0011"));
 		break;
 	case 101:
-		platforms[i] = ARFL.findTextureMemory("0101");
+		Psrc.push_back(ARFL.findAtlasPosition("0101"));
 		break;
 	case 110:
-		platforms[i] = ARFL.findTextureMemory("0110");
+		Psrc.push_back(ARFL.findAtlasPosition("0110"));
 		break;
 	case 1001:
-		platforms[i] = ARFL.findTextureMemory("1001");
+		Psrc.push_back(ARFL.findAtlasPosition("1001"));
 		break;
 	case 1010:
-		platforms[i] = ARFL.findTextureMemory("1010");
+		Psrc.push_back(ARFL.findAtlasPosition("1010"));
 		break;
 	case 1100:
-		platforms[i] = ARFL.findTextureMemory("1100");
+		Psrc.push_back(ARFL.findAtlasPosition("1100"));
 		break;
 	default:
-		platforms[i] = ARFL.findTextureMemory("0000");
+		Psrc.push_back(ARFL.findAtlasPosition("0000"));
 	}
 	platformNumber = 0;
-
-	if (platforms[i] == nullptr) {
-		return;
-	}
-	PSrc[i] = new SDL_Rect();
-	PSrc[i]->x = X;
-	PSrc[i]->y = Y;
-	PSrc[i]->h = YSize;
-	PSrc[i]->w = XSize;
-	NUMBER_OF_PLATFORMS++;
-}
-
-void PManager::CreateBackgroundPlatform(int x, int y, int XSize, int YSize) {
-	if (NUMBER_OF_BPLATFORMS >= MAX_BPLATFORMS) return;
-	int i = NUMBER_OF_BPLATFORMS;
-
-	BPlatforms[i] = ARFL.findTextureMemory("BackPlat");
-
-	if (BPlatforms[i] == nullptr) {
-		return;
-	}
-
-	BPSrc[i] = new SDL_Rect();
-	BPSrc[i]->x = x;
-	BPSrc[i]->y = y;
-	BPSrc[i]->h = 64;
-	BPSrc[i]->w = 64;
-	NUMBER_OF_BPLATFORMS++;
+	SDL_FRect dest;
+	dest.x = (float)X;
+	dest.y = (float)Y;
+	dest.w = (float)XSize;
+	dest.h = (float)YSize;
+	PDest.push_back(dest);
 }
 
 void CreateOre(int x, int y, int XSize, int YSize) {
@@ -843,7 +828,6 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 	case '-':
 		if (!surroundingCheck) {
 			CreatePlatform(pixelX, pixelY - 32, 64, 32);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
 		else {
 			switch (direction) {
@@ -865,7 +849,6 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 	case '_':
 		if (!surroundingCheck) {
 			CreatePlatform(pixelX, pixelY + 16, 64, 32);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
 		else {
 			switch (direction) {
@@ -885,9 +868,6 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 		}
 		break;
     case '.':
-		if (!surroundingCheck) {
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
-		}
         break;
     case '>':
 		if (!surroundingCheck) {
@@ -898,7 +878,6 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 			levelRight.w = 64;
 			levelRight.h = 64;
 			gameHand.DebugRects.push_back(levelRight);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '<':
@@ -911,57 +890,46 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 			levelLeft.w = 64;
 			levelLeft.h = 64;
 			gameHand.DebugRects.push_back(levelLeft);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'P':
 		if (!surroundingCheck) {
 			playerGame.ImageX = pixelX;
 			playerGame.ImageY = pixelY - 100;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '*':
 		if (!surroundingCheck) {
 			CreateOre(pixelX, pixelY, 64, 64);
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'V':
 		if (!surroundingCheck) {
 			LevelExitBottom = pixelY;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '^':
 		if (!surroundingCheck) {
 			LevelExitTop = pixelY + 64;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'D':
 		if (!surroundingCheck) {
 			temp_d_entranceX = pixelX;
 			temp_d_entranceY = pixelY;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case 'U':
 		if (!surroundingCheck) {
 			temp_u_entranceX = pixelX;
 			temp_u_entranceY = pixelY;
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
 		}
         break;
     case '/': {
-		if (!surroundingCheck) {
+		if (!surroundingCheck && all_levels.find(level) != all_levels.end()) {
 			int nextIndex = previousIndexDecor + 1;
 			LevelData ld;
-			for (int i = 0; i < all_levels.size(); i++) {
-				if (std::make_pair(mapX, mapY) == std::make_pair(all_levels[i].levelX, all_levels[i].levelY)) {
-					ld = all_levels[i];
-				}
-			}
+			ld = all_levels[level];
 			if (nextIndex < ld.dd.decoration_ids.size()) {
 				auto [id, breakable, event] = getDecorInfo(nextIndex);
 				previousIndexDecor = nextIndex;
@@ -974,32 +942,30 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 				decor.broken = false;
 				decors.push_back(decor);
 			}
-			CreateBackgroundPlatform(pixelX, pixelY, 64, 64);
+			
+		}
+		else if (all_levels.find(level) != all_levels.end()) {
+			std::cout << "ERROR FINDING " << level << " IN ALL_LEVELS!\n";
 		}
         break;
     }
     case '1': {
-		if (!surroundingCheck) {
+		if (!surroundingCheck && all_levels.find(level) != all_levels.end()) {
 			int nextIndex = previousIndexEnemy + 1;
-			auto it = std::find_if(all_levels.begin(), all_levels.end(),
-				[](const LevelData& ld) { return ld.levelX == mapX && ld.levelY == mapY; });
-
-			if (it != all_levels.end()) {
-				auto& level = *it;
-				if (nextIndex < level.ed.enemy_ids.size()) {
-					auto [name, id, health, coins] = getEnemyInfo(nextIndex);
-					previousIndexEnemy = nextIndex;
-					enemies.push_back({ new Enemy, health, false, false, true, pixelX, pixelY, id, coins });
-					NUMBER_OF_ENTITIES++;
-				}
-				else {
-					SDL_Log("Warning: too many enemy tiles for defined enemies");
-				}
+			LevelData ld = all_levels[level];
+			if (nextIndex < ld.ed.enemy_ids.size()) {
+				auto [name, id, health, coins] = getEnemyInfo(nextIndex);
+				previousIndexEnemy = nextIndex;
+				enemies.push_back({ new Enemy, health, false, false, true, pixelX, pixelY, id, coins });
+				NUMBER_OF_ENTITIES++;
 			}
 			else {
-				SDL_Log("No level data found for (%d,%d)", mapX, mapY);
+				SDL_Log("Warning: too many enemy tiles for defined enemies");
 			}
-			CreateBackgroundPlatform(pixelX, pixelY, TILE_SIZE, TILE_SIZE);
+			
+		}
+		else if (all_levels.find(level) != all_levels.end()) {
+			std::cout << "ERROR FINDING " << level << " IN ALL_LEVELS!\n";
 		}
         break;
     }
@@ -1099,9 +1065,11 @@ void GameHandler::ChangeLevel(int deltaX, int deltaY) {
 	cleanValues();
 	mapX += deltaX;
 	mapY += deltaY;
+	level = std::to_string(mapY) + "-" + std::to_string(mapX);
 	CleanLevel();
 	LoadMap();
 	ReadLevelText(filePathBuffer);
+	std::cout << level << std::endl;
 	setValuesNChange();
 }
 
@@ -1184,9 +1152,12 @@ void GameHandler::setOffset(int xOffset, int yOffset, std::string direction) {
 std::tuple<int, int, int, int> GameHandler::GameStart(Player player) {
 	cleanValues();
 	auto [money, health, path, progress] = loadGame();
+	level = std::to_string(mapY) + "-" + std::to_string(mapX);
 	LoadMap();
 	allocateTextureMemoryOnStart();
+	addAtlasPositions();
 	ReadLevelText(filePathBuffer);
+	std::cout << level << std::endl;
 	setValuesOnStart();
 	return { money, health, path, progress };
 }
@@ -1196,12 +1167,14 @@ std::tuple<int, int, int, int> GameHandler::GameStart(Player player) {
 bool GameHandler::ChangeCameraOffsetFront(float deltaX) {
 	if (XScrollingLevel == true) { 
 		if (cameraXOffset * 64 >= LevelEnd - (cameraXOffset + 620)) {
+			doneTransitioningX = true;
 			return false;
 		}
 		cameraXOffset += deltaX;
 		return true;
 	}
 	else {
+		doneTransitioningX = true;
 		return false;
 	}
 }
@@ -1209,12 +1182,14 @@ bool GameHandler::ChangeCameraOffsetFront(float deltaX) {
 bool GameHandler::ChangeCameraOffsetBack(float deltaX) {
 	if (XScrollingLevel == true) {
 		if (cameraXOffset * 64 <= 0) {
+			doneTransitioningX = true;
 			return false;
 		}
 		cameraXOffset -= deltaX;
 		return true;
 	}
 	else {
+		doneTransitioningX = true;
 		return false;
 	}
 }
@@ -1305,39 +1280,42 @@ void GameHandler::DrawHB() {
 }
 
 void GameHandler::DrawPlatforms() {
-	for (int i = 0; i < NUMBER_OF_PLATFORMS; i++) {
-		if (platforms[i] == nullptr) {
-			continue;
-		}
+	int i = 0;
+	for (SDL_FRect dest : PDest) {
 
 		SDL_FRect destRect;
-		destRect.h = (float)PSrc[i]->h;
-		destRect.w = (float)PSrc[i]->w;
-		destRect.x = (float)PSrc[i]->x - cameraXOffset * 64;
-		destRect.y = (float)PSrc[i]->y + cameraYOffset * 64;
+		destRect.h = dest.h;
+		destRect.w = dest.w;
+		destRect.x = dest.x - cameraXOffset * 64;
+		destRect.y = dest.y + cameraYOffset * 64;
 
-		ARFL.addTextureToRenderList({ platforms[i], destRect, {} }, 4);
+		ARFL.addTextureToRenderList({ ARFL.findTextureMemory("PlatformsAMAtlas"), destRect, Psrc[i]}, 4);
 
 		if (DEBUG_COLLISION) {
 			SDL_SetRenderDrawColor(renderer, 0, 0, 144, 255);
 			SDL_RenderRect(renderer, &destRect);
 		}
+		i++;
 	}
 }
 
 void GameHandler::DrawBPlatforms() {
-	for (int i = 0; i < NUMBER_OF_BPLATFORMS; i++) {
-		if (BPlatforms[i] == nullptr) {
-			continue;
-		}
+	int i = 0;
+	for (SDL_FRect dest : BPDest) {
 
 		SDL_FRect destRect;
-		destRect.h = (float)BPSrc[i]->h;
-		destRect.w = (float)BPSrc[i]->w;
-		destRect.x = (float)BPSrc[i]->x - cameraXOffset * 64;
-		destRect.y = (float)BPSrc[i]->y + cameraYOffset * 64;
+		destRect.h = dest.h;
+		destRect.w = dest.w;
+		destRect.x = dest.x - cameraXOffset * 64;
+		destRect.y = dest.y + cameraYOffset * 64;
 
-		ARFL.addTextureToRenderList({ BPlatforms[i], destRect, {} }, 0);
+		ARFL.addTextureToRenderList({ ARFL.findTextureMemory("PlatformsAMAtlas"), destRect, BPsrc[i] }, 0);
+
+		if (DEBUG_COLLISION) {
+			SDL_SetRenderDrawColor(renderer, 0, 0, 144, 255);
+			SDL_RenderRect(renderer, &destRect);
+		}
+		i++;
 	}
 }
 
@@ -1393,7 +1371,29 @@ void DrawDecorations() {
 	}
 }
 
+void drawLevel() {
+	if (all_levels.find(level) != all_levels.end()) {
+		std::pair<std::string, SDL_FRect> fg = all_levels.at(level).fg;
+		std::pair<std::string, SDL_FRect> bg = all_levels.at(level).bg;
+		SDL_Texture* fgT = ARFL.findTextureMemory(fg.first);
+		SDL_Texture* bgT = ARFL.findTextureMemory(all_levels.at(level).bg.first);
+		SDL_FRect FGdest = fg.second;
+		FGdest.x -= cameraXOffset * 78;
+		if (YScrollingLevel) {
+			FGdest.y = (FGdest.y - FGdest.h + SCREENHEIGHT) + cameraYOffset * 50;
+		}
+		SDL_FRect BGdest = bg.second;
+		BGdest.x -= cameraXOffset * 20;
+		if (YScrollingLevel) {
+			BGdest.y = (BGdest.y - BGdest.h + SCREENHEIGHT) + cameraYOffset * 32;
+		}
+		ARFL.addTextureToRenderList({ fgT, FGdest, {} }, 7);
+		ARFL.addTextureToRenderList({ bgT, BGdest, {} }, 0);
+	}
+}
+
 void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect CIDest) {
+	drawLevel();
 	DrawBPlatforms();
 	DrawDecorations();
 	DrawPlayer(playerCurrentLoadedSurface, playerSrc, playerDest, SecondHBSrc);
@@ -1428,9 +1428,8 @@ void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect pl
 	DrawIcon(CIcon, CIDest);
 	DrawVignette();
 	if (DEBUG_COLLISION) {
-		SDL_SetRenderDrawColor(renderer, 125, 125, 125, 255);
 		for (auto& rect : DebugRects) {
-			SDL_RenderRect(renderer, &rect);
+			ARFL.addFRectToRenderList(rect, { 125, 125, 125, 125 }, 1);
 		}
 	}
 	DebugRects.clear();
@@ -1440,8 +1439,7 @@ void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect pl
 		boxRect.y = 0;
 		boxRect.w = SCREENWIDTH;
 		boxRect.h = SCREENHEIGHT;
-		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
-		SDL_RenderFillRect(renderer, &boxRect);
+		ARFL.addFRectToRenderList(boxRect, { 0, 0, 0, 255 }, 1);
 	}
 	ARFL.renderAll();
 }
@@ -1450,23 +1448,12 @@ void GameHandler::RelieveTextures(int money, int health, int path, int progress)
 	CanUpdate = false;
 	SDL_RenderClear(renderer);
 
-	// Platforms
-	/*for (int i = 0; i < MAX_PLATFORMS; ++i) {
-		if (platforms[i]) {
-			platforms[i] = nullptr;
-		}
-		if (PSrc[i]) { delete PSrc[i]; PSrc[i] = nullptr; }
-	}*/
-	NUMBER_OF_PLATFORMS = 0;
+	PDest.clear();
+	Psrc.clear();
 
 	// Background platforms
-	/*for (int i = 0; i < MAX_BPLATFORMS; ++i) {
-		if (BPlatforms[i]) {
-			BPlatforms[i] = nullptr;
-		}
-		if (BPSrc[i]) { delete BPSrc[i]; BPSrc[i] = nullptr; }
-	}*/
-	NUMBER_OF_BPLATFORMS = 0;
+	BPDest.clear();
+	BPDest.clear();
 
 	// Enemies
 	for (int i = 0; i < enemyCount; ++i) {
@@ -1505,7 +1492,7 @@ void GameHandler::GameUpdate() {
 	if (CanUpdate) {
 
 		playerGame = GameHandler::playergame;
-		SoundHandler::Instance().updateTracks();
+		SH.updateTracks();
 
 		offsetX = cameraXOffset * 64;
 		offsetY = cameraYOffset * 64;
@@ -1515,7 +1502,7 @@ void GameHandler::GameUpdate() {
 		if (loadTimer < maxLoadTimer && levelLoading) {
 			loadTimer++;
 		}
-		else if (doneTransitioningY && levelLoading && playerLanded) {
+		else if (doneTransitioningY && levelLoading && playerLanded && doneTransitioningX) {
 			levelLoading = false;
 		}
 		if (!levelLoading) {
@@ -1568,17 +1555,18 @@ void GameHandler::GameUpdate() {
 }
 
 void GameHandler::CheckForEnemyHit(SDL_FRect pDest, bool flipped, Player &player) {
-	
-	for (int i = 0; i < enemyCount; ++i) {
-		Enemy* enemyInst = enemies[i].enemy;
+	if (CanUpdate) {
+		for (int i = 0; i < enemyCount; ++i) {
+			Enemy* enemyInst = enemies[i].enemy;
 
-		if (enemyInst == nullptr) {
-			continue;
+			if (enemyInst == nullptr) {
+				continue;
+			}
+
+			enemyInst->handler(pDest, flipped, player);
 		}
-
-		enemyInst->handler(pDest, flipped, player);
+		return;
 	}
-	return;
 }
 
 std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const int damage, SDL_FRect pDest) {
@@ -1598,21 +1586,21 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 				enemies[i].enemy->hurt = true;
 				hit_occured = true;
 				hitType = "enemy";
-				SoundHandler::Instance().playSFX(1, 0.4f);
+				SH.playSFX(1, 0.4f);
 				if (enemies[i].enemyID == enemy_ids.at("Rockapiller")) {
 					std::uniform_int_distribution<> rockapillerSound(1, 2);
 					int rockapiller_sound_id = rockapillerSound(gen);
 					switch (rockapiller_sound_id) {
 					case 1:
-						SoundHandler::Instance().playSFX(3, 0.4f);
+						SH.playSFX(3, 0.4f);
 						break;
 					case 2:
-						SoundHandler::Instance().playSFX(4, 0.4f);
+						SH.playSFX(4, 0.4f);
 						break;
 					}
 				}
 				else if (enemies[i].enemyID == enemy_ids.at("Death Stalker")) {
-					SoundHandler::Instance().playSFX(5, 0.4f);
+					SH.playSFX(5, 0.4f);
 				}
 			}
 			if (enemies[i].enemyHealth <= 0 && !enemies[i].enemyDead) {
@@ -1632,9 +1620,8 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 		SDL_FRect coinRect = *oreSrc[i];
 		if (SDL_HasRectIntersectionFloat(&oreRect, &pDest)) {
 			OreHealths[i] -= damage;
-			SoundHandler::Instance().playSFX(6, 1.0f);
+			SH.playSFX(6, 1.0f);
 			if (OreHealths[i] <= 0) {
-				SDL_DestroyTexture(ores[i]);
 				ores[i] = nullptr;
 				delete oreSrc[i];
 				oreSrc[i] = nullptr;
@@ -1678,9 +1665,8 @@ void GameHandler::CheckForCoinOverlap(SDL_FRect* pDest) {
 		if (SDL_HasRectIntersectionFloat(pDest, &adjustedCoinRect) && !coinInst[i]->Invulnerable) {
 			playerGame.adjustMoney();
 			tinCoinsPickedUp++;
-			SoundHandler::Instance().playSFX(7, 1.0f);
+			SH.playSFX(7, 1.0f);
 			Overlapped = true;
-			SDL_DestroyTexture(tinCoins[i]);
 			tinCoins[i] = nullptr;
 			delete coinInst[i];
 			coinInst[i] = nullptr;

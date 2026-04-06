@@ -6,7 +6,6 @@
 #include <SDL3/SDL_render.h>
 #include <stdio.h>
 #include <string>
-#include "GlobalVariables.h"
 #include "HandleCarrot.h"
 
 class Player {
@@ -34,6 +33,5 @@ public:
 		attackMultiplier += deltaAtk;
 		healthMultiplier += deltaHp;
 	}
-	void initPlayerTexts();
 };
 #endif

@@ -11,12 +11,10 @@
 #include <SDL3_ttf/SDL_ttf.h>
 #include "PPaths.h"
 #include "Player.h"
-#include "GlobalVariables.h"
 #include "HandleCarrot.h"
 #include "HealthBar.h"
 #include "GameHandler.h"
-#include "SoundHandlerHeader.h"
-#include "arfl.h"
+#include "sarfl.h"
 #pragma endregion
 
 #pragma region VARIABLES & CONTAINERS
@@ -41,7 +39,6 @@ int coyoteTimer = 0;
 int coyoteMax = 3;
 bool jumpInitiated = false;
 const int screenTopThreshold = 100;
-float MouseX, MouseY = 0;
 
 // Health
 int Alive = true;
@@ -106,24 +103,6 @@ void attack(SDL_FRect rect) {
 void Player::takeDamage(int damage) {
 	healthToNegate = damage;
 }
-
-void Player::initPlayerTexts() {
-	ARFL.allocateTextureMemory("JumpN", "assets/Normal_Jump_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("JumpF", "assets/Flipped_Jump_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("FallN", "assets/Normal_Fall_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("FallF", "assets/Flipped_Fall_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("WalkN", "assets/Normal_Movement_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("WalkF", "assets/Flipped_Movement_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AttackN", "assets/Normal_Attack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AttackF", "assets/Flipped_Attack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AirUpAttackN", "assets/Normal_AirUpAttack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AirUpAttackF", "assets/Flipped_AirUpAttack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("GroundUpAttackN", "assets/Normal_GroundUpAttack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("GroundUpAttackF", "assets/Flipped_GroundUpAttack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("TinCoin", "assets/TinCoin.png");
-	ARFL.allocateTextureMemory("moneyTexture", "assets/TinCoin.png");
-	ARFL.allocateTextureMemory("SecondaryHB", "assets/HealthBarSecondary.png");
-}
 #pragma endregion
 
 #pragma region HANDLE INPUT
@@ -157,7 +136,6 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 	fillRect.y = 0;
 	fillRect.w = SCREENWIDTH;
 	fillRect.h = SCREENHEIGHT;
-	SDL_Event e;
 	// Surface -> Texture
 	TTF_Font* font = TTF_OpenFont("Assets/Fonts/Monas-BLBW8.ttf", 24);
 	if (!font) {
@@ -202,8 +180,6 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 			}
 		}
 
-		const bool* keystates = SDL_GetKeyboardState(NULL);
-
 		if (!game.levelLoading) {
 
 			float x = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
@@ -211,12 +187,12 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 
 			const float deadzone = 0.9f;
 
-			if (keystates[SDL_SCANCODE_W] && CanJump) {
+			if (SCore.keyDown(SDL_SCANCODE_W) && CanJump) {
 				if (VelocityY > maxVelY || coyoteTimer < coyoteMax) {
 					if (!Jumping && VelocityY == 0 || coyoteTimer < coyoteMax && !jumpInitiated) {
 						jumpInitiated = true;
 						Jumping = true;
-						SoundHandler::Instance().playSFX(2, 0.35f);
+						SH.playSFX(2, 0.35f);
 						VelocityY = -JumpPower;
 						MaxFrames = 1;
 						FRAME_HEIGHT = 200;
@@ -244,7 +220,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 				if (VelocityY > maxVelY) {
 					if (!Jumping && VelocityY == 0) {
 						Jumping = true;
-						SoundHandler::Instance().playSFX(2, 0.35f);
+						SH.playSFX(2, 0.35f);
 						VelocityY -= JumpPower;
 						MaxFrames = 1;
 						FRAME_HEIGHT = 200;
@@ -267,7 +243,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 				}
 			}
 
-			bool is_mouse_down = SDL_GetMouseState(&MouseX, &MouseY);
+			auto[is_mouse_down, MouseX, MouseY] = SCore.mouseDown(true);
 
 			if (is_mouse_down && !Attacking) {
 				CanMove = false;
@@ -303,7 +279,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 				}
 			}
 
-			if (keystates[SDL_SCANCODE_A] && CanMove && !Attacking) {
+			if (SCore.keyDown(SDL_SCANCODE_A) && CanMove && !Attacking) {
 				VelocityX -= -speed;
 				flipped = true;
 				moving = true;
@@ -316,7 +292,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 				}
 			}
 
-			if (keystates[SDL_SCANCODE_D] && CanMove && !Attacking) {
+			if (SCore.keyDown(SDL_SCANCODE_D) && CanMove && !Attacking) {
 				VelocityX += speed;
 				flipped = false;
 				moving = true;
@@ -389,12 +365,12 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 				}
 			}
 
-			if (keystates[SDL_SCANCODE_F3]) {
+			if (SCore.keyDown(SDL_SCANCODE_F3)) {
 				game.DEBUG_COLLISION = !game.DEBUG_COLLISION;
 			}
 
 		}
-		if (keystates[SDL_SCANCODE_ESCAPE]) {
+		if (SCore.keyDown(SDL_SCANCODE_ESCAPE)) {
 			quit = true;
 		}
 #pragma endregion
@@ -466,7 +442,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 			CanMove = false;
 			VelocityX = 0;
 			if (attackType == "Normal") {
-				AttackingRect.x = flipped ? destRect.x - 100 : destRect.x + 50;
+				AttackingRect.x = flipped ? destRect.x - 50 : destRect.x + 50;
 				AttackingRect.y = destRect.y;
 				AttackingRect.h = FRAME_HEIGHT;
 				AttackingRect.w = FRAME_WIDTH;
@@ -664,16 +640,32 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 			}
 		}
 
-		if (mainPlayer.ImageX >= SCREENWIDTH - 200) {
-			bool Scrolling = game.ChangeCameraOffsetFront(0.06f);
+		if (mainPlayer.ImageX >= SCREENWIDTH - 200 && game.levelLoading) {
+			bool Scrolling = game.ChangeCameraOffsetFront(0.07f);
 			if (Scrolling) {
 				mainPlayer.ImageX = SCREENWIDTH - 202;
 			}
 		}
-		if (mainPlayer.ImageX <= 200) {
-			bool Scrolling = game.ChangeCameraOffsetBack(0.06f);
+		if (mainPlayer.ImageX <= 200 && game.levelLoading) {
+			bool Scrolling = game.ChangeCameraOffsetBack(0.07f);
 			if (Scrolling) {
 				mainPlayer.ImageX = 201;
+			}
+		}
+		else {
+			game.doneTransitioningX = true;
+		}
+
+		if (mainPlayer.ImageX >= SCREENWIDTH / 2 && game.doneTransitioningX) {
+			bool Scrolling = game.ChangeCameraOffsetFront(0.05f);
+			if (Scrolling) {
+				mainPlayer.ImageX = SCREENWIDTH / 2 - 2;
+			}
+		}
+		if (mainPlayer.ImageX <= SCREENWIDTH / 2 - 5 && game.doneTransitioningX) {
+			bool Scrolling = game.ChangeCameraOffsetBack(0.05f);
+			if (Scrolling) {
+				mainPlayer.ImageX = SCREENWIDTH / 2 - 3;
 			}
 		}
 		VelocityY += Gravity;
@@ -759,6 +751,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 	}
 #pragma endregion
 #pragma region CLEANUP
+	game.RelieveTextures(Money, PlayerHealth, path, progress);
 	if (gamepad) { SDL_CloseGamepad(gamepad); gamepad = nullptr; }
 	TTF_CloseFont(font);
 #pragma endregion

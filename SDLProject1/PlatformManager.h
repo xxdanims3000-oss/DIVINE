@@ -10,8 +10,6 @@ public:
 
 	void CreatePlatform(int X, int Y, int XSize, int YSize);
 
-	void CreateBackgroundPlatform(int x, int y, int XSize, int YSize);
-
 private:
 	GameHandler gameHand;
 };

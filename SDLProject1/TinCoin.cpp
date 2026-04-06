@@ -1,9 +1,9 @@
-#include "Tin_Coin.h"
-#include "GameHandler.h"
-#include "Tools.h"
 #include <iostream>
 #include <SDL3/SDL.h>
 #include <math.h>
+#include "Tin_Coin.h"
+#include "GameHandler.h"
+#include "Tools.h"
 
 GameHandler gameGame;
 

@@ -9,10 +9,8 @@
 #include "Tools.h"
 #include "HandleCarrot.h"
 #include "Player.h"
-#include "GlobalVariables.h"
 #include "GameHandler.h"
-#include "SoundHandlerHeader.h"
-#include "arfl.h"
+#include "sarfl.h"
 
 GameHandler GamehAndler;
 // X movement
@@ -21,20 +19,8 @@ std::string barDirection;
 // Y movement
 float velocityY = 1.0f;
 
-void addTexturesToARFL() {
-	ARFL.allocateTextureMemory("DeathStalkerWalk", "assets/Normal_Movement_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("DeathStalkerHurt", "assets/Normal_Hurt_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("DeathStalkerDead", "assets/Normal_Dead_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("DeathStalkerAttack", "assets/Normal_Attack_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("RockapillerWalk", "assets/Normal_Movement_SS_Rockapiller.png");
-	ARFL.allocateTextureMemory("RockapillerHurt", "assets/Normal_Hurt_SS_Rockapiller.png");
-	ARFL.allocateTextureMemory("RockapillerDead", "assets/Normal_Dead_SS_Rockapiller.png");
-	ARFL.allocateTextureMemory("RockapillerAttack", "assets/Normal_Attack_SS_Rockapiller.png");
-}
-
 void Enemy::SetUp(int EnemyID) {
 	enemyCurrentLoadedSurface = nullptr;
-	addTexturesToARFL();
 	hurt = false;
 	HurtCooldown = 0;
 	enemySrc = { 0, 0, (float)FrameWidth, (float)FrameHeight };
@@ -283,7 +269,12 @@ bool Enemy::checkForHitCarrotSide(SDL_FRect playerRect, bool flipped, std::strin
 	if (Alive && !isDead) {
 		SDL_FRect carrotHitBox;
 		if (EnemyType == "Rockapiller") {
-			carrotHitBox = { (float)enemyDest.x, (float)enemyDest.y, (float)enemyDest.h, (float)enemyDest.w };
+			if (!flipped) {
+				carrotHitBox = { (float)enemyDest.x + 100, (float)enemyDest.y, (float)enemyDest.h, (float)enemyDest.w };
+			}
+			else {
+				carrotHitBox = { (float)enemyDest.x - 100, (float)enemyDest.y, (float)enemyDest.h, (float)enemyDest.w };
+			}
 		}
 		else if (EnemyType == "Death Stalker") {
 			carrotHitBox = { (float)enemyDest.x + 5, (float)enemyDest.y - 20, (float)enemyDest.h / 2, (float)enemyDest.w / 2 };
@@ -319,7 +310,7 @@ bool Enemy::checkForHitPlayerSide(SDL_FRect playerRect, bool flipped, Player &pl
 					player.ActivateKnockback(animations.sa.specialAttacks[0].effect.knockX, animations.sa.specialAttacks[0].effect.knockY);
 				}
 				player.takeDamage(animations.sa.specialAttacks[0].effect.damage);
-				SoundHandler::Instance().playSFX(8, 1.0f);
+				SH.playSFX(8, 1.0f);
 			}
 			return true;
 		}
