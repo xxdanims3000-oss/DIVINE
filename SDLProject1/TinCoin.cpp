@@ -1,12 +1,11 @@
 #include "Tin_Coin.h"
 #include "GameHandler.h"
-#include "Lerp.h"
+#include "Tools.h"
 #include <iostream>
 #include <SDL3/SDL.h>
 #include <math.h>
 
 GameHandler gameGame;
-Lerp lerpInst;
 
 int gravity = 1;
 float frictionC = 1.0f;
@@ -47,7 +46,7 @@ void TinCoin::handleCoin(TinCoin* tinCoin) {
 	if (XOverlapped) {
 		VelocityX = 0;
 	}
-	VelocityX = lerpInst.lerp(VelocityX, 0, 0.4f);
+	VelocityX = lerp(VelocityX, 0, 0.4f);
 	tinCoin->CoinDest.x = tinCoin->CoinX;
 	tinCoin->CoinDest.y = tinCoin->CoinY;
 	tinCoin->CoinDest.h = tinCoin->CoinW;

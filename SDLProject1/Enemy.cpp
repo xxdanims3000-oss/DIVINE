@@ -6,12 +6,13 @@
 #include <iostream>
 #include <string>
 #include <map>
-#include "Lerp.h"
+#include "Tools.h"
 #include "HandleCarrot.h"
 #include "Player.h"
 #include "GlobalVariables.h"
 #include "GameHandler.h"
 #include "SoundHandlerHeader.h"
+#include "arfl.h"
 
 GameHandler GamehAndler;
 // X movement
@@ -20,8 +21,20 @@ std::string barDirection;
 // Y movement
 float velocityY = 1.0f;
 
+void addTexturesToARFL() {
+	ARFL.allocateTextureMemory("DeathStalkerWalk", "assets/Normal_Movement_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerHurt", "assets/Normal_Hurt_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerDead", "assets/Normal_Dead_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerAttack", "assets/Normal_Attack_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("RockapillerWalk", "assets/Normal_Movement_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerHurt", "assets/Normal_Hurt_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerDead", "assets/Normal_Dead_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerAttack", "assets/Normal_Attack_SS_Rockapiller.png");
+}
+
 void Enemy::SetUp(int EnemyID) {
 	enemyCurrentLoadedSurface = nullptr;
+	addTexturesToARFL();
 	hurt = false;
 	HurtCooldown = 0;
 	enemySrc = { 0, 0, (float)FrameWidth, (float)FrameHeight };
@@ -37,28 +50,28 @@ void Enemy::SetUp(int EnemyID) {
 			3,
 			200,
 			300,
-			IMG_LoadTexture(renderer, "assets/Normal_Dead_SS_DeathStalker.png"),
+			ARFL.findTextureMemory("DeathStalkerDead"),
 			30
 		};
 		animations.na.Hurt = {
 			3,
 			200,
 			300,
-			IMG_LoadTexture(renderer, "assets/Normal_Hurt_SS_DeathStalker.png"),
+			ARFL.findTextureMemory("DeathStalkerHurt"),
 			13
 		};
 		animations.na.Walk = {
 			4,
 			200,
 			300,
-			IMG_LoadTexture(renderer, "assets/Normal_Movement_SS_DeathStalker.png"),
+			ARFL.findTextureMemory("DeathStalkerWalk"),
 			7
 		};
 		animations.sa.Attack = {
 			4,
 			200,
 			300,
-			IMG_LoadTexture(renderer, "assets/Normal_Attack_SS_DeathStalker.png"),
+			ARFL.findTextureMemory("DeathStalkerWalk"),
 			10
 		};
 		animations.sa.specialAttacks = {
@@ -80,28 +93,28 @@ void Enemy::SetUp(int EnemyID) {
 			3,
 			200,
 			100,
-			IMG_LoadTexture(renderer, "assets/Normal_Dead_SS_Rockapiller.png"),
+			ARFL.findTextureMemory("RockapillerDead"),
 			30
 		};
 		animations.na.Hurt = {
 			3,
 			200,
 			100,
-			IMG_LoadTexture(renderer, "assets/Normal_Hurt_SS_Rockapiller.png"),
+			ARFL.findTextureMemory("RockapillerHurt"),
 			16
 		};
 		animations.na.Walk = {
 			5,
 			200,
 			100,
-			IMG_LoadTexture(renderer, "assets/Normal_Movement_SS_Rockapiller.png"),
+			ARFL.findTextureMemory("RockapillerWalk"),
 			7
 		};
 		animations.sa.Attack = {
 			3,
 			200,
 			100,
-			IMG_LoadTexture(renderer, "assets/Normal_Attack_SS_Rockapiller.png"),
+			ARFL.findTextureMemory("RockapillerAttack"),
 			16
 		};
 	}
@@ -367,9 +380,5 @@ void Enemy::handler(SDL_FRect playerRect, bool flipped, Player &player) {
 
 void Enemy::cleanup() {
 	enemyCurrentLoadedSurface = nullptr;
-	SDL_DestroyTexture(animations.na.Dead.animation_fp);
-	SDL_DestroyTexture(animations.na.Walk.animation_fp);
-	SDL_DestroyTexture(animations.na.Hurt.animation_fp);
-	SDL_DestroyTexture(animations.sa.Attack.animation_fp);
 }
 

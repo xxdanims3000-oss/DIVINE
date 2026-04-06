@@ -34,9 +34,9 @@ struct LevelData {
 	int maxYChecks = 0;
 };
 
-inline const LevelData l1_1{ "Placeholder", "Placeholder", {{1, 1}, {"Death Stalker", "Death Stalker"}, {10, 10}, {10, 10}}, {}, 2, 1, 1 , 2};
-inline const LevelData l1_2{ "Placeholder", "Placeholder", {{2, 2}, {"Rockapiller", "Rockapiller"}, {5, 5}, {3, 3}}, {{1}, {true}, {0}}, 2, 2, 1 , 2};
-inline const LevelData l2_2{ "Placeholder", "Placeholder", {}, {{1}, {true}, {0}}, 2, 2, 2 , 10};
-inline const LevelData l1_3{ "Placeholder", "Placeholder", {}, {{1}, {true}, {0}}, 2, 3, 1, 40 };
+inline const LevelData l1_1{ "Placeholder", "Placeholder", {{1, 1}, {"Death Stalker", "Death Stalker"}, {10, 10}, {10, 10}}, {}, 2, 1, 1 , 0};
+inline const LevelData l1_2{ "Placeholder", "Placeholder", {{2, 2}, {"Rockapiller", "Rockapiller"}, {5, 5}, {3, 3}}, {{1}, {true}, {0}}, 2, 2, 1 , 0};
+inline const LevelData l2_2{ "Placeholder", "Placeholder", {}, {{1}, {true}, {0}}, 2, 2, 2 , 0};
+inline const LevelData l1_3{ "Placeholder", "Placeholder", {}, {{1}, {true}, {0}}, 2, 3, 1, 0 };
 
 inline const std::vector<LevelData> all_levels{ l1_1, l1_2, l2_2, l1_3 };

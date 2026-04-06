@@ -3,8 +3,6 @@
 #include <crtdbg.h>
 #include <SDL3_mixer/SDL_mixer.h>
 
-class fwh;
-
 #ifdef _DEBUG
 	#define new new(_NORMAL_BLOCK, __FILE__, __LINE__)
 #endif

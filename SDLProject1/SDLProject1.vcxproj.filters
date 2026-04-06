@@ -50,7 +50,7 @@
     <ClInclude Include="HandleCarrot.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="Lerp.h">
+    <ClInclude Include="Tools.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="Player.h">
@@ -77,7 +77,7 @@
     <ClInclude Include="PPaths.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="fwh.h">
+    <ClInclude Include="arfl.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

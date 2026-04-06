@@ -17,7 +17,7 @@
 #include "PlatformManager.h"
 #include "Tin_Coin.h"
 #include "LevelDatas.h"
-#include "fwh.h"
+#include "arfl.h"
 #pragma endregion
 
 #pragma region VARIABLES, STRUCTS, AND CONTAINERS
@@ -353,33 +353,36 @@ void GameHandler::cleanValues() {
 	}
 }
 
-void setValuesOnStart() {
-	FWH.allocateTextureMemory("Vignette1", "assets/Vignette_intensity_1.png");
-	FWH.allocateTextureMemory("Vignette2", "assets/Vignette_intensity_2.png");
-	FWH.allocateTextureMemory("Vignette3", "assets/Vignette_intensity_3.png");
-	FWH.allocateTextureMemory("Crystal1", "assets/decoration/open/Crystal1.png");
-	FWH.allocateTextureMemory("Crystal1Broken", "assets/decoration/open/breakables/Crystal1_Broken.png");
-	FWH.allocateTextureMemory("BackPlat", "assets/BStone.png");
-	FWH.allocateTextureMemory("Tinore", "assets/TinOre.png");
+void allocateTextureMemoryOnStart() {
+	ARFL.allocateTextureMemory("Vignette1", "assets/Vignette_intensity_1.png");
+	ARFL.allocateTextureMemory("Vignette2", "assets/Vignette_intensity_2.png");
+	ARFL.allocateTextureMemory("Vignette3", "assets/Vignette_intensity_3.png");
+	ARFL.allocateTextureMemory("Crystal1", "assets/decoration/open/Crystal1.png");
+	ARFL.allocateTextureMemory("Crystal1Broken", "assets/decoration/open/breakables/Crystal1_Broken.png");
+	ARFL.allocateTextureMemory("BackPlat", "assets/BStone.png");
+	ARFL.allocateTextureMemory("Tinore", "assets/TinOre.png");
 	#pragma region PLATFORM ALLOCATION
-	FWH.allocateTextureMemory("1111", "assets/platforms/1111.png");
-	FWH.allocateTextureMemory("1011", "assets/platforms/1011.png");
-	FWH.allocateTextureMemory("0001", "assets/platforms/0001.png");
-	FWH.allocateTextureMemory("0010", "assets/platforms/0010.png");
-	FWH.allocateTextureMemory("0100", "assets/platforms/0100.png");
-	FWH.allocateTextureMemory("0111", "assets/platforms/0111.png");
-	FWH.allocateTextureMemory("1000", "assets/platforms/1000.png");
-	FWH.allocateTextureMemory("1101", "assets/platforms/1101.png");
-	FWH.allocateTextureMemory("1110", "assets/platforms/1110.png");
-	FWH.allocateTextureMemory("0011", "assets/platforms/0011.png");
-	FWH.allocateTextureMemory("0101", "assets/platforms/0101.png");
-	FWH.allocateTextureMemory("0110", "assets/platforms/0110.png");
-	FWH.allocateTextureMemory("1001", "assets/platforms/1001.png");
-	FWH.allocateTextureMemory("1010", "assets/platforms/1010.png");
-	FWH.allocateTextureMemory("1100", "assets/platforms/1100.png");
-	FWH.allocateTextureMemory("0000", "assets/platforms/0000.png");
-	#pragma endregion
-	decorindex.insert({ 1, {FWH.findTextureMemory("Crystal1"), FWH.findTextureMemory("Crystal1Broken"), 100, 100, 0, 35}});
+	ARFL.allocateTextureMemory("1111", "assets/platforms/1111.png");
+	ARFL.allocateTextureMemory("1011", "assets/platforms/1011.png");
+	ARFL.allocateTextureMemory("0001", "assets/platforms/0001.png");
+	ARFL.allocateTextureMemory("0010", "assets/platforms/0010.png");
+	ARFL.allocateTextureMemory("0100", "assets/platforms/0100.png");
+	ARFL.allocateTextureMemory("0111", "assets/platforms/0111.png");
+	ARFL.allocateTextureMemory("1000", "assets/platforms/1000.png");
+	ARFL.allocateTextureMemory("1101", "assets/platforms/1101.png");
+	ARFL.allocateTextureMemory("1110", "assets/platforms/1110.png");
+	ARFL.allocateTextureMemory("0011", "assets/platforms/0011.png");
+	ARFL.allocateTextureMemory("0101", "assets/platforms/0101.png");
+	ARFL.allocateTextureMemory("0110", "assets/platforms/0110.png");
+	ARFL.allocateTextureMemory("1001", "assets/platforms/1001.png");
+	ARFL.allocateTextureMemory("1010", "assets/platforms/1010.png");
+	ARFL.allocateTextureMemory("1100", "assets/platforms/1100.png");
+	ARFL.allocateTextureMemory("0000", "assets/platforms/0000.png");
+#pragma endregion
+}
+
+void setValuesOnStart() {
+	decorindex.insert({ 1, {ARFL.findTextureMemory("Crystal1"), ARFL.findTextureMemory("Crystal1Broken"), 100, 100, 0, 35}});
 	LevelData ld;
 	for (auto& data : all_levels) {
 		if (std::make_pair(mapX, mapY) == std::make_pair(data.levelX, data.levelY)) {
@@ -434,14 +437,14 @@ void GameHandler::setValuesNChange() {
 #pragma region LEVEL
 void CleanLevel() {
 	for (int i = 0; i < MAX_PLATFORMS; ++i) {
-		if (platforms[i]) { SDL_DestroyTexture(platforms[i]); platforms[i] = nullptr; }
+		if (platforms[i]) { platforms[i] = nullptr; }
 		if (PSrc[i]) { delete PSrc[i]; PSrc[i] = nullptr; }
 	}
 	NUMBER_OF_PLATFORMS = 0;
 
 	// Background platforms
 	for (int i = 0; i < MAX_BPLATFORMS; ++i) {
-		if (BPlatforms[i]) { SDL_DestroyTexture(BPlatforms[i]); BPlatforms[i] = nullptr; }
+		if (BPlatforms[i]) { BPlatforms[i] = nullptr; }
 		if (BPSrc[i]) { delete BPSrc[i]; BPSrc[i] = nullptr; }
 	}
 	NUMBER_OF_BPLATFORMS = 0;
@@ -455,7 +458,7 @@ void CleanLevel() {
 
 	// Ores
 	for (int i = 0; i < 180; ++i) {
-		if (ores[i]) { SDL_DestroyTexture(ores[i]); ores[i] = nullptr; }
+		if (ores[i]) { ores[i] = nullptr; }
 		if (oreSrc[i]) { delete oreSrc[i]; oreSrc[i] = nullptr; }
 		OreHealths[i] = 0;
 	}
@@ -463,7 +466,7 @@ void CleanLevel() {
 
 	// Coins
 	for (int i = 0; i < 500; ++i) {
-		if (tinCoins[i]) { SDL_DestroyTexture(tinCoins[i]); tinCoins[i] = nullptr; }
+		if (tinCoins[i]) { tinCoins[i] = nullptr; }
 		if (coinInst[i]) { delete coinInst[i]; coinInst[i] = nullptr; }
 		tinCoinSrc[i] = {}; // not owned
 	}
@@ -696,58 +699,59 @@ void PManager::CreatePlatform(int X, int Y, int XSize, int YSize) {
 
 	switch (platformNumber) {
 	case 1111:
-		platforms[i] = FWH.findTextureMemory("1111");
+		platforms[i] = ARFL.findTextureMemory("1111");
 		break;
 	case 1011:
-		platforms[i] = FWH.findTextureMemory("1011");
+		platforms[i] = ARFL.findTextureMemory("1011");
 		break;
 	case 1:
-		platforms[i] = FWH.findTextureMemory("0001");
+		platforms[i] = ARFL.findTextureMemory("0001");
 		break;
 	case 10:
-		platforms[i] = FWH.findTextureMemory("0010");
+		platforms[i] = ARFL.findTextureMemory("0010");
 		break;
 	case 100:
-		platforms[i] = FWH.findTextureMemory("0100");
+		platforms[i] = ARFL.findTextureMemory("0100");
 		break;
 	case 111:
-		platforms[i] = FWH.findTextureMemory("0111");
+		platforms[i] = ARFL.findTextureMemory("0111");
 		break;
 	case 1000:
-		platforms[i] = FWH.findTextureMemory("1000");
+		platforms[i] = ARFL.findTextureMemory("1000");
 		break;
 	case 1101:
-		platforms[i] = FWH.findTextureMemory("1101");
+		platforms[i] = ARFL.findTextureMemory("1101");
 		break;
 	case 1110:
-		platforms[i] = FWH.findTextureMemory("1110");
+		platforms[i] = ARFL.findTextureMemory("1110");
 		break;
 	case 11:
-		platforms[i] = FWH.findTextureMemory("0011");
+		platforms[i] = ARFL.findTextureMemory("0011");
 		break;
 	case 101:
-		platforms[i] = FWH.findTextureMemory("0101");
+		platforms[i] = ARFL.findTextureMemory("0101");
 		break;
 	case 110:
-		platforms[i] = FWH.findTextureMemory("0110");
+		platforms[i] = ARFL.findTextureMemory("0110");
 		break;
 	case 1001:
-		platforms[i] = FWH.findTextureMemory("1001");
+		platforms[i] = ARFL.findTextureMemory("1001");
 		break;
 	case 1010:
-		platforms[i] = FWH.findTextureMemory("1010");
+		platforms[i] = ARFL.findTextureMemory("1010");
 		break;
 	case 1100:
-		platforms[i] = FWH.findTextureMemory("1100");
+		platforms[i] = ARFL.findTextureMemory("1100");
 		break;
 	default:
-		platforms[i] = FWH.findTextureMemory("0000");
+		platforms[i] = ARFL.findTextureMemory("0000");
 	}
 	platformNumber = 0;
 
 	if (platforms[i] == nullptr) {
 		return;
 	}
+	PSrc[i] = new SDL_Rect();
 	PSrc[i]->x = X;
 	PSrc[i]->y = Y;
 	PSrc[i]->h = YSize;
@@ -759,12 +763,13 @@ void PManager::CreateBackgroundPlatform(int x, int y, int XSize, int YSize) {
 	if (NUMBER_OF_BPLATFORMS >= MAX_BPLATFORMS) return;
 	int i = NUMBER_OF_BPLATFORMS;
 
-	BPlatforms[i] = FWH.findTextureMemory("BackPlat");
+	BPlatforms[i] = ARFL.findTextureMemory("BackPlat");
 
 	if (BPlatforms[i] == nullptr) {
 		return;
 	}
 
+	BPSrc[i] = new SDL_Rect();
 	BPSrc[i]->x = x;
 	BPSrc[i]->y = y;
 	BPSrc[i]->h = 64;
@@ -776,12 +781,13 @@ void CreateOre(int x, int y, int XSize, int YSize) {
 	if (NUMBER_OF_ORES >= 180) return;
 	int i = NUMBER_OF_ORES;
 
-	ores[i] = FWH.findTextureMemory("Tinore");
+	ores[i] = ARFL.findTextureMemory("Tinore");
 	if (ores[i] == nullptr) {
 		SDL_Log("Problem rendering ore");
 		return;
 	}
 
+	oreSrc[i] = new SDL_FRect;
 	oreSrc[i]->x = x;
 	oreSrc[i]->y = y;
 	oreSrc[i]->h = YSize;
@@ -799,7 +805,7 @@ void CreateCoin(int x, int y, int XSize, int YSize) {
 		coinInst[i]->CoinW = XSize;
 		coinInst[i]->CoinH = YSize;
 		tinCoins[i] = nullptr;
-		tinCoins[i] = FWH.findTextureMemory("TinCoin");
+		tinCoins[i] = ARFL.findTextureMemory("TinCoin");
 		std::uniform_int_distribution<> velX(-10, 10);
 		std::uniform_int_distribution<> velY(-10, 10);
 		coinInst[i]->VelocityX = velX(gen);
@@ -1179,6 +1185,7 @@ std::tuple<int, int, int, int> GameHandler::GameStart(Player player) {
 	cleanValues();
 	auto [money, health, path, progress] = loadGame();
 	LoadMap();
+	allocateTextureMemoryOnStart();
 	ReadLevelText(filePathBuffer);
 	setValuesOnStart();
 	return { money, health, path, progress };
@@ -1263,7 +1270,7 @@ std::pair<bool, bool> GameHandler::ChangeCameraOffsetUp(float playerY, float del
 
 #pragma region DRAWING
 void GameHandler::DrawPlayer(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc) {
-	FWH.addTextureToRenderList({ playerCurrentLoadedSurface, &playerDest, &playerSrc }, 2);
+	ARFL.addTextureToRenderList({ playerCurrentLoadedSurface, playerDest, playerSrc }, 2);
 	if (DEBUG_COLLISION) {
 		SDL_SetRenderDrawColor(renderer, 180, 0, 0, 255);
 		SDL_RenderRect(renderer, &playerDest);
@@ -1272,7 +1279,7 @@ void GameHandler::DrawPlayer(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect 
 
 void GameHandler::DrawEnemy(SDL_Texture* enemyCurrentLoadedSurface, SDL_FRect enemySrc, SDL_FRect enemyDest, bool flipped) {
 	if (enemyCurrentLoadedSurface != nullptr) {
-		FWH.addTextureToRenderList({ enemyCurrentLoadedSurface, &enemyDest, &enemySrc, flipped ? true : false }, 3);
+		ARFL.addTextureToRenderList({ enemyCurrentLoadedSurface, enemyDest, enemySrc, flipped ? true : false }, 3);
 	}
 }
 void DrawOres() {
@@ -1285,7 +1292,7 @@ void DrawOres() {
 		oreRect.x -= cameraXOffset * 64;
 		oreRect.y += cameraYOffset * 64;
 
-		FWH.addTextureToRenderList({ ores[i], &oreRect, NULL }, 5);
+		ARFL.addTextureToRenderList({ ores[i], oreRect, {} }, 5);
 		if (debug_collision) {
 			SDL_SetRenderDrawColor(renderer, 255, 165, 0, 128);
 			SDL_RenderRect(renderer, &oreRect);
@@ -1294,7 +1301,7 @@ void DrawOres() {
 }
 
 void GameHandler::DrawHB() {
-	FWH.addTextureToRenderList({ MainHealthBar, &destRectMain, &srcRectMain }, 8);
+	ARFL.addTextureToRenderList({ MainHealthBar, destRectMain, srcRectMain }, 8);
 }
 
 void GameHandler::DrawPlatforms() {
@@ -1309,7 +1316,7 @@ void GameHandler::DrawPlatforms() {
 		destRect.x = (float)PSrc[i]->x - cameraXOffset * 64;
 		destRect.y = (float)PSrc[i]->y + cameraYOffset * 64;
 
-		FWH.addTextureToRenderList({ platforms[i], &destRect, NULL }, 4);
+		ARFL.addTextureToRenderList({ platforms[i], destRect, {} }, 4);
 
 		if (DEBUG_COLLISION) {
 			SDL_SetRenderDrawColor(renderer, 0, 0, 144, 255);
@@ -1330,8 +1337,7 @@ void GameHandler::DrawBPlatforms() {
 		destRect.x = (float)BPSrc[i]->x - cameraXOffset * 64;
 		destRect.y = (float)BPSrc[i]->y + cameraYOffset * 64;
 
-		FWH.addTextureToRenderList({ BPlatforms[i], &destRect, NULL }, 0);
-		SDL_RenderTexture(renderer, BPlatforms[i], NULL, &destRect);
+		ARFL.addTextureToRenderList({ BPlatforms[i], destRect, {} }, 0);
 	}
 }
 
@@ -1347,7 +1353,7 @@ void drawCoins() {
 		destRect.x = coinInst[i]->CoinDest.x - cameraXOffset * 64;
 		destRect.y = coinInst[i]->CoinDest.y + cameraYOffset * 64;
 
-		FWH.addTextureToRenderList({ tinCoins[i], &destRect, NULL }, 6);
+		ARFL.addTextureToRenderList({ tinCoins[i], destRect, {} }, 6);
 		if (debug_collision) {
 			SDL_SetRenderDrawColor(renderer, 0, 255, 0, 128);
 			SDL_RenderRect(renderer, &destRect);
@@ -1355,16 +1361,16 @@ void drawCoins() {
 	}
 }
 
-void DrawText(SDL_Texture* textTexture, SDL_FRect* textDestRect, SDL_FRect* textSrcRect) {
-	FWH.addTextureToRenderList({ textTexture, textDestRect, NULL }, 9);
+void DrawText(SDL_Texture* textTexture, SDL_FRect textDestRect, SDL_FRect* textSrcRect) {
+	ARFL.addTextureToRenderList({ textTexture, textDestRect, {}}, 9);
 }
 
-void DrawIcon(SDL_Texture* CIcon, SDL_FRect* CIDest) {
-	FWH.addTextureToRenderList({ CIcon, CIDest, NULL }, 10);
+void DrawIcon(SDL_Texture* CIcon, SDL_FRect CIDest) {
+	ARFL.addTextureToRenderList({ CIcon, CIDest, {} }, 10);
 }
 
 void DrawSecondHealthBar(SDL_Texture* secondHB, SDL_FRect SecondHBSrc) {
-	FWH.addTextureToRenderList({ secondHB, &SecondHBSrc, NULL }, 7);
+	ARFL.addTextureToRenderList({ secondHB, SecondHBSrc, {} }, 7);
 }
 
 void DrawVignette() {
@@ -1373,7 +1379,7 @@ void DrawVignette() {
 	destRect.y = 0;
 	destRect.w = 640;
 	destRect.h = 512;
-	FWH.addTextureToRenderList({ getVignetteIntensity(), &destRect, NULL }, 11);
+	ARFL.addTextureToRenderList({ getVignetteIntensity(), destRect, {} }, 11);
 }
 
 void DrawDecorations() {
@@ -1383,11 +1389,11 @@ void DrawDecorations() {
 		decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
 		decorRect.w = decorindex[decors[i].d_id].w;
 		decorRect.h = decorindex[decors[i].d_id].h;
-		FWH.addTextureToRenderList({ decors[i].broken ? decorindex[decors[i].d_id].d_broken_text : decorindex[decors[i].d_id].d_text , &decorRect, NULL }, 1);
+		ARFL.addTextureToRenderList({ decors[i].broken ? decorindex[decors[i].d_id].d_broken_text : decorindex[decors[i].d_id].d_text , decorRect, {} }, 1);
 	}
 }
 
-void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect* CIDest) {
+void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect CIDest) {
 	DrawBPlatforms();
 	DrawDecorations();
 	DrawPlayer(playerCurrentLoadedSurface, playerSrc, playerDest, SecondHBSrc);
@@ -1418,7 +1424,7 @@ void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect pl
 	drawCoins();
 	DrawSecondHealthBar(SecondaryHealthBar, SecondHBSrc);
 	DrawHB();
-	DrawText(text, &textDest, &textSrc);
+	DrawText(text, textDest, &textSrc);
 	DrawIcon(CIcon, CIDest);
 	DrawVignette();
 	if (DEBUG_COLLISION) {
@@ -1437,7 +1443,7 @@ void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect pl
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 		SDL_RenderFillRect(renderer, &boxRect);
 	}
-	FWH.renderAll();
+	ARFL.renderAll();
 }
 
 void GameHandler::RelieveTextures(int money, int health, int path, int progress) {

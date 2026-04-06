@@ -151,12 +151,12 @@
     <ClCompile Include="TinCoin.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="fwh.h" />
+    <ClInclude Include="arfl.h" />
     <ClInclude Include="GameHandler.h" />
     <ClInclude Include="GlobalVariables.h" />
     <ClInclude Include="HandleCarrot.h" />
     <ClInclude Include="HealthBar.h" />
-    <ClInclude Include="Lerp.h" />
+    <ClInclude Include="Tools.h" />
     <ClInclude Include="LevelDatas.h" />
     <ClInclude Include="PlatformManager.h" />
     <ClInclude Include="Player.h" />

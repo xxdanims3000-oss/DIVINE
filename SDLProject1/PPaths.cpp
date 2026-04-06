@@ -24,7 +24,7 @@ void PPaths::updateValues(Player& player) {
 	pathNum = getPath();
 	pathProgress = getProgress();
 	std::vector<upgradeBlueprint> pathUpgrades = upgrades[pathNum];
-	if (pathProgress <= pathUpgrades.size()) {
+	if (pathProgress < pathUpgrades.size()) {
 		float deltaAtk = pathUpgrades[pathProgress].attackMultiplierD;
 		float deltaHp = pathUpgrades[pathProgress].healthMultiplierD;
 		player.changeMultipliers(deltaAtk, deltaHp);

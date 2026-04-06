@@ -1,10 +1,10 @@
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
-#include "HealthBar.h"
-#include "Lerp.h"
 #include <iostream>
 #include <stdio.h>
 #include "GlobalVariables.h"
+#include "HealthBar.h"
+#include "Tools.h"
 
 SDL_Texture* MainHealthBar = nullptr;
 SDL_Texture* SecondaryHealthBar = nullptr;

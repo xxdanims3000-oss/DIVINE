@@ -34,5 +34,6 @@ public:
 		attackMultiplier += deltaAtk;
 		healthMultiplier += deltaHp;
 	}
+	void initPlayerTexts();
 };
 #endif
