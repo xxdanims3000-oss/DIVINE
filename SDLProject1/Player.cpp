@@ -127,6 +127,17 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 
 	Money = money;
 
+	SDL_FRect inventoryFRect;
+	inventoryFRect.x = SCREENWIDTH / 12;
+	inventoryFRect.y = SCREENWIDTH / 12;
+	inventoryFRect.w = SCREENWIDTH - 100;
+	inventoryFRect.h = SCREENHEIGHT - 100;
+	int inventory_container_id = UIH.addContainer({ 0 }, inventoryFRect, { {{100, 100, 50, 50}, TEXT} }, "SecondaryHB", EASE);
+
+	bool inventoryToggled = false;
+	bool inv_button_last_press = false;
+	bool inv_button_new_press = false;
+
 	SDL_Texture* currentLoadedSurface = nullptr;
 	currentLoadedSurface = ARFL.findTextureMemory("WalkN");
 	std::cout << ARFL.findTextureMemory("WalkN") << std::endl;
@@ -143,6 +154,8 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 		return;
 	}
 	SDL_Color color = { 255, 255, 255 };
+	ARFL.allocateTextureMemory("Testing test string", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Testing!", strlen("Testing!"), color)));
+	UIH.addText({ {0}, {0}, MIDDLE, 0, ARFL.findTextureMemory("Testing test string") }, inventory_container_id, 0);
 	SDL_Surface* moneySurf = nullptr;
 
 	SDL_Gamepad* gamepad = nullptr;
@@ -176,6 +189,12 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 				if (e.key.scancode == SDL_SCANCODE_D || e.key.scancode == SDL_SCANCODE_A) {
 					VelocityX = 0;
 					moving = false;
+				}
+				if (e.key.scancode == SDL_SCANCODE_I) {
+					inv_button_new_press = false;
+					if (!KnockbackActive) {
+						CanMove = true;
+					}
 				}
 			}
 		}
@@ -279,6 +298,12 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 				}
 			}
 
+			if (SCore.keyDown(SDL_SCANCODE_I)) {
+				if (!inv_button_last_press) {
+					inventoryToggled = !inventoryToggled;
+					inv_button_new_press = true;
+				}
+			}
 			if (SCore.keyDown(SDL_SCANCODE_A) && CanMove && !Attacking) {
 				VelocityX -= -speed;
 				flipped = true;
@@ -562,10 +587,10 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 
 		SDL_FRect tempRect = DetectionBox;
 		if (flipped) {
-			tempRect.x -= destRect.w / 2 - 48;
+			tempRect.x -= destRect.w / 2 - 40;
 		}
 		else {
-			tempRect.x += destRect.w / 2 - 48;
+			tempRect.x += destRect.w / 2 - 40;
 		}
 		bool XOverlapped;
 		int XBarrier;
@@ -616,7 +641,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 		}
 		else {
 			VelocityX = 0;
-			if (!Jumping) {
+			/*if (!Jumping) {
 				if (XBarrier < mainPlayer.ImageX) {
 					mainPlayer.ImageX += 1;
 					Player::ImageX += 1;
@@ -637,7 +662,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 					Player::ImageX -= 2;
 					Jumping = true;
 				}
-			}
+			}*/
 		}
 
 		if (mainPlayer.ImageX >= SCREENWIDTH - 200 && game.levelLoading) {
@@ -743,9 +768,18 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 		CIRect.h = 25;
 		healthBar.Update(Player::PlayerHealth, Player::MaxHealth);
 		game.playergame.ImageX = mainPlayer.ImageX;
+		if (inventoryToggled) {
+			ARFL.addContainerToRenderList(inventory_container_id, MIDDLE, true, false);
+			CanMove = false;
+		}
+		else {
+			ARFL.addContainerToRenderList(inventory_container_id, MIDDLE, false, true);
+			CanMove = true;
+		}
 		game.GameUpdate();
 		game.MainDraw(currentLoadedSurface, srcRect, destRect, SecondarySrc, ARFL.findTextureMemory("moneyTexture"), TextRect, TextRect, ARFL.findTextureMemory("TinCoin"), CIRect);
 		game.CheckForEnemyHit(DetectionBox, flipped, mainPlayer);
+		inv_button_last_press = inv_button_new_press;
 		SDL_Delay(16);
 #pragma endregion
 	}

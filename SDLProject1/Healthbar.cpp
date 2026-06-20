@@ -14,8 +14,10 @@ SDL_FRect destRectMain = { 0, 0, 0, 0 };
 
 
 void Healthbar::Setup(int Health, const int MaxHealth) {
-	MainHealthBar = IMG_LoadTexture(renderer, "assets/HealthBarMain.png");
-	SecondaryHealthBar = IMG_LoadTexture(renderer, "assets/HealthBarSecondary.png");
+	ARFL.allocateTextureMemory("primaryHB", "assets/HealthBarMain.png");
+	ARFL.allocateTextureMemory("secondaryHB", "assets/HealthBarSecondary.png");
+	MainHealthBar = ARFL.findTextureMemory("primaryHB");
+	SecondaryHealthBar = ARFL.findTextureMemory("secondaryHB");
 }
 
 void Healthbar::Update(int Health, const int MaxHealth) {

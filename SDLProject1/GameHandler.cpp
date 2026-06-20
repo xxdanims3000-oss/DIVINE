@@ -1245,7 +1245,7 @@ std::pair<bool, bool> GameHandler::ChangeCameraOffsetUp(float playerY, float del
 
 #pragma region DRAWING
 void GameHandler::DrawPlayer(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc) {
-	ARFL.addTextureToRenderList({ playerCurrentLoadedSurface, playerDest, playerSrc }, 2);
+	ARFL.addTextureToRenderList({ playerCurrentLoadedSurface, playerDest, playerSrc }, MIDDLE);
 	if (DEBUG_COLLISION) {
 		SDL_SetRenderDrawColor(renderer, 180, 0, 0, 255);
 		SDL_RenderRect(renderer, &playerDest);
@@ -1254,7 +1254,7 @@ void GameHandler::DrawPlayer(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect 
 
 void GameHandler::DrawEnemy(SDL_Texture* enemyCurrentLoadedSurface, SDL_FRect enemySrc, SDL_FRect enemyDest, bool flipped) {
 	if (enemyCurrentLoadedSurface != nullptr) {
-		ARFL.addTextureToRenderList({ enemyCurrentLoadedSurface, enemyDest, enemySrc, flipped ? true : false }, 3);
+		ARFL.addTextureToRenderList({ enemyCurrentLoadedSurface, enemyDest, enemySrc, flipped ? true : false }, MIDDLE);
 	}
 }
 void DrawOres() {
@@ -1267,7 +1267,7 @@ void DrawOres() {
 		oreRect.x -= cameraXOffset * 64;
 		oreRect.y += cameraYOffset * 64;
 
-		ARFL.addTextureToRenderList({ ores[i], oreRect, {} }, 5);
+		ARFL.addTextureToRenderList({ ores[i], oreRect, {} }, MIDDLE);
 		if (debug_collision) {
 			SDL_SetRenderDrawColor(renderer, 255, 165, 0, 128);
 			SDL_RenderRect(renderer, &oreRect);
@@ -1276,7 +1276,7 @@ void DrawOres() {
 }
 
 void GameHandler::DrawHB() {
-	ARFL.addTextureToRenderList({ MainHealthBar, destRectMain, srcRectMain }, 8);
+	ARFL.addTextureToRenderList({ MainHealthBar, destRectMain, srcRectMain }, TOP);
 }
 
 void GameHandler::DrawPlatforms() {
@@ -1289,27 +1289,7 @@ void GameHandler::DrawPlatforms() {
 		destRect.x = dest.x - cameraXOffset * 64;
 		destRect.y = dest.y + cameraYOffset * 64;
 
-		ARFL.addTextureToRenderList({ ARFL.findTextureMemory("PlatformsAMAtlas"), destRect, Psrc[i]}, 4);
-
-		if (DEBUG_COLLISION) {
-			SDL_SetRenderDrawColor(renderer, 0, 0, 144, 255);
-			SDL_RenderRect(renderer, &destRect);
-		}
-		i++;
-	}
-}
-
-void GameHandler::DrawBPlatforms() {
-	int i = 0;
-	for (SDL_FRect dest : BPDest) {
-
-		SDL_FRect destRect;
-		destRect.h = dest.h;
-		destRect.w = dest.w;
-		destRect.x = dest.x - cameraXOffset * 64;
-		destRect.y = dest.y + cameraYOffset * 64;
-
-		ARFL.addTextureToRenderList({ ARFL.findTextureMemory("PlatformsAMAtlas"), destRect, BPsrc[i] }, 0);
+		ARFL.addTextureToRenderList({ ARFL.findTextureMemory("PlatformsAMAtlas"), destRect, Psrc[i]}, MIDDLE);
 
 		if (DEBUG_COLLISION) {
 			SDL_SetRenderDrawColor(renderer, 0, 0, 144, 255);
@@ -1331,7 +1311,7 @@ void drawCoins() {
 		destRect.x = coinInst[i]->CoinDest.x - cameraXOffset * 64;
 		destRect.y = coinInst[i]->CoinDest.y + cameraYOffset * 64;
 
-		ARFL.addTextureToRenderList({ tinCoins[i], destRect, {} }, 6);
+		ARFL.addTextureToRenderList({ tinCoins[i], destRect, {} }, MIDDLE);
 		if (debug_collision) {
 			SDL_SetRenderDrawColor(renderer, 0, 255, 0, 128);
 			SDL_RenderRect(renderer, &destRect);
@@ -1340,15 +1320,15 @@ void drawCoins() {
 }
 
 void DrawText(SDL_Texture* textTexture, SDL_FRect textDestRect, SDL_FRect* textSrcRect) {
-	ARFL.addTextureToRenderList({ textTexture, textDestRect, {}}, 9);
+	ARFL.addTextureToRenderList({ textTexture, textDestRect, {}}, TOP);
 }
 
 void DrawIcon(SDL_Texture* CIcon, SDL_FRect CIDest) {
-	ARFL.addTextureToRenderList({ CIcon, CIDest, {} }, 10);
+	ARFL.addTextureToRenderList({ CIcon, CIDest, {} }, TOP);
 }
 
 void DrawSecondHealthBar(SDL_Texture* secondHB, SDL_FRect SecondHBSrc) {
-	ARFL.addTextureToRenderList({ secondHB, SecondHBSrc, {} }, 7);
+	ARFL.addTextureToRenderList({ secondHB, SecondHBSrc, {} }, TOP);
 }
 
 void DrawVignette() {
@@ -1357,7 +1337,7 @@ void DrawVignette() {
 	destRect.y = 0;
 	destRect.w = 640;
 	destRect.h = 512;
-	ARFL.addTextureToRenderList({ getVignetteIntensity(), destRect, {} }, 11);
+	ARFL.addTextureToRenderList({ getVignetteIntensity(), destRect, {} }, TOP);
 }
 
 void DrawDecorations() {
@@ -1367,7 +1347,7 @@ void DrawDecorations() {
 		decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
 		decorRect.w = decorindex[decors[i].d_id].w;
 		decorRect.h = decorindex[decors[i].d_id].h;
-		ARFL.addTextureToRenderList({ decors[i].broken ? decorindex[decors[i].d_id].d_broken_text : decorindex[decors[i].d_id].d_text , decorRect, {} }, 1);
+		ARFL.addTextureToRenderList({ decors[i].broken ? decorindex[decors[i].d_id].d_broken_text : decorindex[decors[i].d_id].d_text , decorRect, {} }, MIDDLE);
 	}
 }
 
@@ -1387,14 +1367,13 @@ void drawLevel() {
 		if (YScrollingLevel) {
 			BGdest.y = (BGdest.y - BGdest.h + SCREENHEIGHT) + cameraYOffset * 32;
 		}
-		ARFL.addTextureToRenderList({ fgT, FGdest, {} }, 7);
-		ARFL.addTextureToRenderList({ bgT, BGdest, {} }, 0);
+		ARFL.addTextureToRenderList({ fgT, FGdest, {} }, TOP);
+		ARFL.addTextureToRenderList({ bgT, BGdest, {} }, BOTTOM);
 	}
 }
 
 void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect playerSrc, SDL_FRect playerDest, SDL_FRect SecondHBSrc, SDL_Texture* text, SDL_FRect textDest, SDL_FRect textSrc, SDL_Texture* CIcon, SDL_FRect CIDest) {
 	drawLevel();
-	DrawBPlatforms();
 	DrawDecorations();
 	DrawPlayer(playerCurrentLoadedSurface, playerSrc, playerDest, SecondHBSrc);
 	for (auto& enemyInst : enemies) {
@@ -1429,7 +1408,7 @@ void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect pl
 	DrawVignette();
 	if (DEBUG_COLLISION) {
 		for (auto& rect : DebugRects) {
-			ARFL.addFRectToRenderList(rect, { 125, 125, 125, 125 }, 1);
+			ARFL.addFRectToRenderList(rect, { 125, 125, 125, 125 }, TOP);
 		}
 	}
 	DebugRects.clear();
@@ -1439,7 +1418,7 @@ void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect pl
 		boxRect.y = 0;
 		boxRect.w = SCREENWIDTH;
 		boxRect.h = SCREENHEIGHT;
-		ARFL.addFRectToRenderList(boxRect, { 0, 0, 0, 255 }, 1);
+		ARFL.addFRectToRenderList(boxRect, { 0, 0, 0, 255 }, TOP);
 	}
 	ARFL.renderAll();
 }
@@ -1555,7 +1534,7 @@ void GameHandler::GameUpdate() {
 }
 
 void GameHandler::CheckForEnemyHit(SDL_FRect pDest, bool flipped, Player &player) {
-	if (CanUpdate) {
+	if (CanUpdate && !levelLoading) {
 		for (int i = 0; i < enemyCount; ++i) {
 			Enemy* enemyInst = enemies[i].enemy;
 
@@ -1572,81 +1551,81 @@ void GameHandler::CheckForEnemyHit(SDL_FRect pDest, bool flipped, Player &player
 std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const int damage, SDL_FRect pDest) {
 	bool hit_occured = false;
 	const char* hitType = "Null";
+	if (CanUpdate && !levelLoading) {
+		for (int i = 0; i < enemyCount; ++i) {
 
-	for (int i = 0; i < enemyCount; ++i) {
-
-		if (enemies[i].enemy == nullptr) {
-			continue;
-		}
-
-		if (enemies[i].enemy->checkForHitCarrotSide(pDest, flipped, "Death Stalker")) {
-			if (!enemies[i].enemy->hurt && enemies[i].enemy->HurtCooldown == 0) {
-				enemies[i].enemyHealth -= damage; 
-				enemies[i].enemy->HurtCooldown = enemies[i].enemy->MaxHurtCooldown;
-				enemies[i].enemy->hurt = true;
-				hit_occured = true;
-				hitType = "enemy";
-				SH.playSFX(1, 0.4f);
-				if (enemies[i].enemyID == enemy_ids.at("Rockapiller")) {
-					std::uniform_int_distribution<> rockapillerSound(1, 2);
-					int rockapiller_sound_id = rockapillerSound(gen);
-					switch (rockapiller_sound_id) {
-					case 1:
-						SH.playSFX(3, 0.4f);
-						break;
-					case 2:
-						SH.playSFX(4, 0.4f);
-						break;
-					}
-				}
-				else if (enemies[i].enemyID == enemy_ids.at("Death Stalker")) {
-					SH.playSFX(5, 0.4f);
-				}
-			}
-			if (enemies[i].enemyHealth <= 0 && !enemies[i].enemyDead) {
-				enemies[i].enemy->hurt = false;
-				enemies[i].enemy->HurtCooldown = 0;
+			if (enemies[i].enemy == nullptr) {
 				continue;
 			}
-		}
-	}
-	for (int i = 0; i < NUMBER_OF_ORES; i++) {
-		if (ores[i] == nullptr) {
-			continue;
-		}
-		SDL_FRect oreRect = *oreSrc[i];
-		oreRect.x -= cameraXOffset * 64;
-		oreRect.y += cameraYOffset * 64;
-		SDL_FRect coinRect = *oreSrc[i];
-		if (SDL_HasRectIntersectionFloat(&oreRect, &pDest)) {
-			OreHealths[i] -= damage;
-			SH.playSFX(6, 1.0f);
-			if (OreHealths[i] <= 0) {
-				ores[i] = nullptr;
-				delete oreSrc[i];
-				oreSrc[i] = nullptr;
-				std::uniform_int_distribution<> coinAMNT(3, 10);
-				int coins = coinAMNT(gen);
-				NUMBER_OF_TINCOINS += coins;
-				CreateCoin(coinRect.x, coinRect.y, 25, 25);
-			}
-			hitType = "tinOre";
-			hit_occured = true;
-		}
-	}
-	for (int i = 0; i < decors.size(); i++) {
-		SDL_FRect decorRect;
-		decorRect.x = decors[i].x - cameraXOffset * 64 + decorindex[decors[i].d_id].xOffset;
-		decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
-		decorRect.h = decorindex[decors[i].d_id].h;
-		decorRect.w = decorindex[decors[i].d_id].w;
-		if (SDL_HasRectIntersectionFloat(&pDest, &decorRect)) {
-			if (!decors[i].broken) {
-				decors[i].broken = true;
-			}
-		}
-	}
 
+			if (enemies[i].enemy->checkForHitCarrotSide(pDest, flipped, "Death Stalker")) {
+				if (!enemies[i].enemy->hurt && enemies[i].enemy->HurtCooldown == 0) {
+					enemies[i].enemyHealth -= damage;
+					enemies[i].enemy->HurtCooldown = enemies[i].enemy->MaxHurtCooldown;
+					enemies[i].enemy->hurt = true;
+					hit_occured = true;
+					hitType = "enemy";
+					SH.playSFX(1, 0.4f);
+					if (enemies[i].enemyID == enemy_ids.at("Rockapiller")) {
+						std::uniform_int_distribution<> rockapillerSound(1, 2);
+						int rockapiller_sound_id = rockapillerSound(gen);
+						switch (rockapiller_sound_id) {
+						case 1:
+							SH.playSFX(3, 0.4f);
+							break;
+						case 2:
+							SH.playSFX(4, 0.4f);
+							break;
+						}
+					}
+					else if (enemies[i].enemyID == enemy_ids.at("Death Stalker")) {
+						SH.playSFX(5, 0.4f);
+					}
+				}
+				if (enemies[i].enemyHealth <= 0 && !enemies[i].enemyDead) {
+					enemies[i].enemy->hurt = false;
+					enemies[i].enemy->HurtCooldown = 0;
+					continue;
+				}
+			}
+		}
+		for (int i = 0; i < NUMBER_OF_ORES; i++) {
+			if (ores[i] == nullptr) {
+				continue;
+			}
+			SDL_FRect oreRect = *oreSrc[i];
+			oreRect.x -= cameraXOffset * 64;
+			oreRect.y += cameraYOffset * 64;
+			SDL_FRect coinRect = *oreSrc[i];
+			if (SDL_HasRectIntersectionFloat(&oreRect, &pDest)) {
+				OreHealths[i] -= damage;
+				SH.playSFX(6, 1.0f);
+				if (OreHealths[i] <= 0) {
+					ores[i] = nullptr;
+					delete oreSrc[i];
+					oreSrc[i] = nullptr;
+					std::uniform_int_distribution<> coinAMNT(3, 10);
+					int coins = coinAMNT(gen);
+					NUMBER_OF_TINCOINS += coins;
+					CreateCoin(coinRect.x, coinRect.y, 25, 25);
+				}
+				hitType = "tinOre";
+				hit_occured = true;
+			}
+		}
+		for (int i = 0; i < decors.size(); i++) {
+			SDL_FRect decorRect;
+			decorRect.x = decors[i].x - cameraXOffset * 64 + decorindex[decors[i].d_id].xOffset;
+			decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
+			decorRect.h = decorindex[decors[i].d_id].h;
+			decorRect.w = decorindex[decors[i].d_id].w;
+			if (SDL_HasRectIntersectionFloat(&pDest, &decorRect)) {
+				if (!decors[i].broken) {
+					decors[i].broken = true;
+				}
+			}
+		}
+	}
 	return std::make_pair(hit_occured, hitType);
 }
 
