@@ -1614,15 +1614,20 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 			}
 		}
 		for (int i = 0; i < decors.size(); i++) {
-			SDL_FRect decorRect;
-			decorRect.x = decors[i].x - cameraXOffset * 64 + decorindex[decors[i].d_id].xOffset;
-			decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
-			decorRect.h = decorindex[decors[i].d_id].h;
-			decorRect.w = decorindex[decors[i].d_id].w;
-			if (SDL_HasRectIntersectionFloat(&pDest, &decorRect)) {
-				if (!decors[i].broken) {
+			if (decors[i].breakable && !decors[i].broken) {
+				SDL_FRect decorRect;
+				decorRect.x = decors[i].x - cameraXOffset * 64 + decorindex[decors[i].d_id].xOffset;
+				decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
+				decorRect.h = decorindex[decors[i].d_id].h;
+				decorRect.w = decorindex[decors[i].d_id].w;
+				if (SDL_HasRectIntersectionFloat(&pDest, &decorRect)) {
 					decors[i].broken = true;
+					hitType = "decoration";
+					hit_occured = true;
 				}
+			}
+			else {
+				continue;
 			}
 		}
 	}
