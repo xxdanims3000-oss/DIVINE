@@ -8,6 +8,8 @@
 #include <string>
 #include "Player.h"
 
+class darkMatter;
+
 const int MAX_ENEMIES = 10;
 class GameHandler {
 public:
@@ -53,7 +55,7 @@ public:
 	void setOffset(int xOffset, int yOffset, std::string direction);
 	std::tuple<int, int, int, int> GameStart(Player player);
 
-	void GameUpdate();
+	void GameUpdate(darkMatter& darkmatter, Player& player);
 
 	void CheckForEnemyHit(SDL_FRect pDest, bool flipped, Player &player);
 

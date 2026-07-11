@@ -25,6 +25,7 @@ public:
 	void ActivateKnockback(int x, int y);
 	void adjustMoney();
 	void takeDamage(int damage);
+	void attackFinished();
 	void setPosition(int x, int y) {
 		ImageX = (float)x;
 		ImageY = (float)y;

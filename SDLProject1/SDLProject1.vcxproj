@@ -141,6 +141,7 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
+    <ClCompile Include="darkMatter.cpp" />
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="GameHandler.cpp" />
     <ClCompile Include="Healthbar.cpp" />
@@ -151,6 +152,7 @@
     <ClCompile Include="TinCoin.cpp" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="darkMatter.h" />
     <ClInclude Include="sarfl.h" />
     <ClInclude Include="GameHandler.h" />
     <ClInclude Include="HandleCarrot.h" />

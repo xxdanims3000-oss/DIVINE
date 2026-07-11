@@ -15,29 +15,36 @@
 #include "HealthBar.h"
 #include "GameHandler.h"
 #include "sarfl.h"
+#include "darkMatter.h"
 #pragma endregion
 
 #pragma region VARIABLES & CONTAINERS
 // Other Classes
 Enemy carrot;
 Healthbar healthBar;
-GameHandler game;
 Player mainPlayer;
 PPaths pPaths;
+darkMatter darkmatter;
 // Movement
-float speed = 0.1f;
-int maxSpeed = 1;
+float speed = 6.0f;
+int maxSpeed = 120;
 bool moving = false;
-int VelocityY = 0;
-int maxVelY = -15;
-const int Friction = 1;
-int Gravity = 1;
-const int JumpPower = 3;
+float VelocityY = 0.0f;
+const int maxVelY = -30.0f;
+const float Friction = 120.0f;
+float Gravity = 1200.0f;
+const float JumpPower = 700.0f;
 bool Jumping = false;
 bool Falling = false;
+bool fall_transition_completed = false;
 int coyoteTimer = 0;
 int coyoteMax = 3;
+bool coyote_state = false;
 bool jumpInitiated = false;
+bool jump_state = false;
+bool idle = false;
+bool step_particles_emitted = false;
+bool can_update_y = true;
 const int screenTopThreshold = 100;
 
 // Health
@@ -56,7 +63,7 @@ int MaxFrames = 4;
 // knockback
 bool KnockbackActive = false;
 bool PassiveKnockbackActive = false;
-int VelocityX = 0;
+float VelocityX = 0.0f;
 int KnockbackTimer = 0;
 int KnockbackDuration = 10;
 int KnockbackX = 0;
@@ -64,9 +71,9 @@ int KnockbackY = 0;
 int PKnockbackTimer = 0;
 int PKnockbackDuration = 10;
 // Attack
-bool AlreadyHit = false;
-int CarrotAttackCooldown = 3;
-std::string attackType;
+float attackCooldown = 0.0f;
+float maxCooldown = 4.0 / 40.0f;
+bool alreadyAirAttacked = false;
 float damage = 1.0f;
 // Misc
 int Money = 0;
@@ -85,709 +92,755 @@ void Player::adjustMoney() {
 	Money++;
 }
 
-void attack(SDL_FRect rect) {
-	if (!AlreadyHit) {
-		std::pair<bool, const char*> checkPlayerHit = game.CheckForPlayerHit(flipped, damage, rect);
-		if (checkPlayerHit.first == true) {
-			AlreadyHit = true;
-			if (checkPlayerHit.second == "enemy") {
-				SDL_Log("TAKE THAT YOU STUPID CARROT!");
-			}
-			else if (checkPlayerHit.second == "tinOre") {
-				SDL_Log("Ore hit!");
-			}
-		}
-	}
-}
-
 void Player::takeDamage(int damage) {
 	healthToNegate = damage;
+}
+
+void inventoryButtonClicked() {
+	std::cout << "Sorry, nothing here yet!\n";
+	return;
+}
+
+void Player::attackFinished() {
+	Attacking = false;
+	can_update_y = true;
 }
 #pragma endregion
 
 #pragma region HANDLE INPUT
 void Player::handleInput(Player &player, int money, int health, int path, int progress) {
-#pragma region PLAYER VARIBLES AND DEFINITIONS
-	Player::quit = false;
-	Player::Attacking = false;
-	PlayerHealth = health;
-	SDL_FRect destRect;
+	#pragma region PLAYER VARIBLES AND DEFINITIONS
+		Player::quit = false;
+		Player::Attacking = false;
+		PlayerHealth = health;
+		SDL_FRect destRect;
 
-	pPaths.setPath(path, progress, *this);
-	path = pPaths.getPath();
-	progress = pPaths.getProgress();
-	MaxHealth = 100 * healthMultiplier;
-	if (PlayerHealth > MaxHealth) {
-		PlayerHealth = MaxHealth;
-	}
-	damage *= attackMultiplier;
-	std::cout << "New hp multiplier: " << healthMultiplier << " New attack multiplier: " << attackMultiplier << " New health: " << MaxHealth << " New attack force: " << damage << std::endl;
+		pPaths.setPath(path, progress, *this);
+		path = pPaths.getPath();
+		progress = pPaths.getProgress();
+		MaxHealth = 100 * healthMultiplier;
+		if (PlayerHealth > MaxHealth) {
+			PlayerHealth = MaxHealth;
+		}
+		damage *= attackMultiplier;
+		std::cout << "New hp multiplier: " << healthMultiplier << " New attack multiplier: " << attackMultiplier << " New health: " << MaxHealth << " New attack force: " << damage << std::endl;
 
-	mainPlayer = player;
+		mainPlayer = player;
 
-	Money = money;
+		Money = money;
 
-	SDL_FRect inventoryFRect;
-	inventoryFRect.x = SCREENWIDTH / 12;
-	inventoryFRect.y = SCREENWIDTH / 12;
-	inventoryFRect.w = SCREENWIDTH - 100;
-	inventoryFRect.h = SCREENHEIGHT - 100;
-	int inventory_container_id = UIH.addContainer({ 0 }, inventoryFRect, { {{100, 100, 50, 50}, TEXT} }, "SecondaryHB", EASE);
+		SDL_FRect inventoryFRect;
+		inventoryFRect.x = SCREENWIDTH / 12;
+		inventoryFRect.y = SCREENWIDTH / 12;
+		inventoryFRect.w = SCREENWIDTH - 100;
+		inventoryFRect.h = SCREENHEIGHT - 100;
+		int inventory_container_id = UIH.addContainer({ 0 }, inventoryFRect, { {{100, 100, 50, 50}, TEXT}, {{150, 100, 50, 50}, BUTTON } }, "SecondaryHB", EASE);
 
-	bool inventoryToggled = false;
-	bool inv_button_last_press = false;
-	bool inv_button_new_press = false;
+		bool inventoryToggled = false;
+		bool inv_button_state = false;
 
-	SDL_Texture* currentLoadedSurface = nullptr;
-	currentLoadedSurface = ARFL.findTextureMemory("WalkN");
-	std::cout << ARFL.findTextureMemory("WalkN") << std::endl;
+		bool debug_mode_state = false;
 
-	SDL_Rect fillRect;
-	fillRect.x = 0;
-	fillRect.y = 0;
-	fillRect.w = SCREENWIDTH;
-	fillRect.h = SCREENHEIGHT;
-	// Surface -> Texture
-	TTF_Font* font = TTF_OpenFont("Assets/Fonts/Monas-BLBW8.ttf", 24);
-	if (!font) {
-		std::cout << "ERROR LOADING FONT!";
-		return;
-	}
-	SDL_Color color = { 255, 255, 255 };
-	ARFL.allocateTextureMemory("Testing test string", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Testing!", strlen("Testing!"), color)));
-	UIH.addText({ {0}, {0}, MIDDLE, 0, ARFL.findTextureMemory("Testing test string") }, inventory_container_id, 0);
-	SDL_Surface* moneySurf = nullptr;
+		SDL_Texture* currentLoadedSurface = nullptr;
+		currentLoadedSurface = ARFL.findTextureMemory("IdleN");
 
-	SDL_Gamepad* gamepad = nullptr;
-	bool gamepadInitialized = false;
-#pragma endregion
-#pragma region GAME LOOP
-	while (!quit && PlayerHealth > 0) {
-		Player::PlayerHealth -= healthToNegate;
-		healthToNegate = 0;
-#pragma region INPUT
-		while (SDL_PollEvent(&e)) {
-			if (e.type == SDL_EVENT_QUIT) {
-				quit = true;
-			}
-			if (!gamepadInitialized) {
-				int count = 0;
-				SDL_JoystickID* ids = SDL_GetGamepads(&count);
-				if (count > 0 && SDL_IsGamepad(ids[0])) {
-					gamepad = SDL_OpenGamepad(ids[0]);
-					if (gamepad) {
-						SDL_Log("Gamepad opened: %s", SDL_GetGamepadName(gamepad));
-						gamepadInitialized = true;
+		SDL_Rect fillRect;
+		fillRect.x = 0;
+		fillRect.y = 0;
+		fillRect.w = SCREENWIDTH;
+		fillRect.h = SCREENHEIGHT;
+		// Surface -> Texture
+		TTF_Font* font = TTF_OpenFont("Assets/Fonts/Monas-BLBW8.ttf", 24);
+		if (!font) {
+			std::cout << "ERROR LOADING FONT!";
+			return;
+		}
+		SDL_Color color = { 255, 255, 255 };
+		ARFL.allocateTextureMemory("Testing test string", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Testing!", strlen("Testing!"), color)));
+		UIH.addText({ {0}, {0}, MIDDLE, 0, ARFL.findTextureMemory("Testing test string") }, inventory_container_id, 0);
+		int inv_button_one = UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Testing test string"), {}, inventoryButtonClicked}, inventory_container_id, 1);
+		SDL_Surface* moneySurf = nullptr;
+
+		SDL_Gamepad* gamepad = nullptr;
+		bool gamepadInitialized = false;
+
+		delta_time = 0.0f;
+
+		Uint64 new_dt = SDL_GetPerformanceCounter();
+		Uint64 old_dt = SDL_GetPerformanceCounter();
+	#pragma endregion
+
+	#pragma region GAME LOOP
+		while (!quit && PlayerHealth > 0) {
+			Player::PlayerHealth -= healthToNegate;
+			healthToNegate = 0;
+			new_dt = SDL_GetPerformanceCounter();
+			delta_time = (float)(new_dt - old_dt) / SDL_GetPerformanceFrequency();
+			old_dt = new_dt;
+			#pragma region INPUT
+					while (SDL_PollEvent(&e)) {
+						if (e.type == SDL_EVENT_QUIT) {
+							quit = true;
+						}
+						if (!gamepadInitialized) {
+							int count = 0;
+							SDL_JoystickID* ids = SDL_GetGamepads(&count);
+							if (count > 0 && SDL_IsGamepad(ids[0])) {
+								gamepad = SDL_OpenGamepad(ids[0]);
+								if (gamepad) {
+									SDL_Log("Gamepad opened: %s", SDL_GetGamepadName(gamepad));
+									gamepadInitialized = true;
+								}
+								else {
+									SDL_Log("Failed to open gamepad: %s", SDL_GetError());
+								}
+							}
+							if (ids) SDL_free(ids);
+						}
+						if (e.type == SDL_EVENT_KEY_UP) {
+							if (e.key.scancode == SDL_SCANCODE_D || e.key.scancode == SDL_SCANCODE_A) {
+								VelocityX = 0;
+								moving = false;
+							}
+							if (e.key.scancode == SDL_SCANCODE_I) {
+								inv_button_state = false;
+							}
+							if (e.key.scancode == SDL_SCANCODE_F3) {
+								debug_mode_state = false;
+							}
+							if (e.key.scancode == SDL_SCANCODE_W) {
+								coyote_state = false;
+								coyoteTimer = coyoteMax;
+								if (VelocityY < 0) VelocityY = 0;
+							}
+						}
+						if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
+							UIH.resetButtonStates();
+						}
+					}
+
+					if (!SARFL_globals::gameHandler.levelLoading) {
+
+						float x = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
+
+
+						const float deadzone = 0.9f;
+
+						if (SCore.keyDown(SDL_SCANCODE_W) && CanJump) {
+							if (VelocityY > maxVelY || coyoteTimer < coyoteMax) {
+								if (!Jumping && VelocityY == 0 || coyoteTimer < coyoteMax && !jumpInitiated && !jump_state) {
+									jump_state = true;
+									jumpInitiated = true;
+									Jumping = true;
+									SH.playSFX(2, 0.35f);
+									VelocityY = -JumpPower;
+									MaxFrames = 1;
+									FRAME_HEIGHT = 200;
+									FRAME_WIDTH = 100;
+									FRAME_DELAY = 4.0f;
+									currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+								}
+								else if (Jumping && VelocityY < 0 && jumpInitiated && jump_state || coyote_state) {
+									Jumping = true;
+									VelocityY -= JumpPower;
+									MaxFrames = 1;
+									FRAME_HEIGHT = 200;
+									FRAME_WIDTH = 100;
+									FRAME_DELAY = 4.0f;
+									currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+								}
+
+							}
+							else {
+								jump_state = false;
+								CanJump = false;
+							}
+						}
+
+						if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH)) {
+							if (VelocityY > maxVelY) {
+								if (!Jumping && VelocityY == 0) {
+									Jumping = true;
+									SH.playSFX(2, 0.35f);
+									VelocityY -= JumpPower;
+									MaxFrames = 1;
+									CurrentFrame = 0;
+									FRAME_HEIGHT = 200;
+									FRAME_WIDTH = 100;
+									FRAME_DELAY = 4.0f;
+									currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+								}
+								else if (Jumping && VelocityY < 0) {
+									Jumping = true;
+									VelocityY -= JumpPower;
+									MaxFrames = 1;
+									FRAME_HEIGHT = 200;
+									FRAME_WIDTH = 100;
+									FRAME_DELAY = 4.0f;
+									currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+									if (CurrentFrame >= 1) {
+										CurrentFrame = 0;
+									}
+								}
+							}
+							else {
+								CanJump = false;
+							}
+						}
+
+						auto[is_mouse_down, MouseX, MouseY] = SCore.mouseDown(true);
+
+						if (is_mouse_down && inventoryToggled) {
+							UIH.handleButtonClick(MouseX.value(), MouseY.value(), inv_button_one);
+						}
+
+						if (is_mouse_down && !Attacking && !inventoryToggled && !alreadyAirAttacked && attackCooldown <= 0) {
+							CanMove = false;
+							CanJump = false;
+							CurrentFrame = 0;
+							FrameTimer = 0;
+							Attacking = true;
+							moving = false;
+							currentLoadedSurface = flipped ? ARFL.findTextureMemory("AttackF") : ARFL.findTextureMemory("AttackN");
+							MaxFrames = 6;
+							FRAME_HEIGHT = 200;
+							FRAME_WIDTH = 100;
+							if (!Jumping && !Falling) {
+								darkmatter.initiateAttack(destRect, flipped, damage, GROUND, 35.0f, -1.0f);
+								attackCooldown = maxCooldown;
+							}
+							else {
+								darkmatter.initiateAttack(destRect, flipped, damage, AIR, 20.0f, 40.0f);
+								can_update_y = false;
+								alreadyAirAttacked = true;
+							}
+						}
+
+						if (SCore.keyDown(SDL_SCANCODE_I)) {
+							if (!inv_button_state) {
+								inventoryToggled = !inventoryToggled;
+								inv_button_state = true;
+							}
+						}
+						if (SCore.keyDown(SDL_SCANCODE_A) && CanMove && !Attacking) {
+							if (!Jumping && !Falling) {
+								currentLoadedSurface = ARFL.findTextureMemory("WalkF");
+								MaxFrames = 4;
+								FRAME_HEIGHT = 200;
+								FRAME_WIDTH = 100;
+								FRAME_DELAY = 4;
+								if (!moving) {
+									CurrentFrame = 0;
+									FrameTimer = 0;
+								}
+							}
+							VelocityX -= -speed * delta_time;
+							flipped = true;
+							moving = true;
+						}
+
+						if (SCore.keyDown(SDL_SCANCODE_D) && CanMove && !Attacking) {
+							VelocityX += speed * delta_time;
+							flipped = false;
+							moving = true;
+							if (!Jumping && !Falling) {
+								currentLoadedSurface = ARFL.findTextureMemory("WalkN");
+								MaxFrames = 4;
+								FRAME_HEIGHT = 200;
+								FRAME_WIDTH = 100;
+								FRAME_DELAY = 4;
+							}
+						}
+
+						if (gamepad && x > deadzone) {
+							if (CanMove && !Attacking) {
+								VelocityX += speed * delta_time;
+								flipped = false;
+								moving = true;
+								if (!Jumping && !Falling) {
+									currentLoadedSurface = ARFL.findTextureMemory("WalkN");
+									MaxFrames = 3;
+								}
+							}
+						}
+						else if (gamepad && x < -deadzone) {
+							if (CanMove && !Attacking) {
+								VelocityX -= -speed * delta_time;
+								flipped = true;
+								moving = true;
+								if (!Jumping && !Falling) {
+									currentLoadedSurface = ARFL.findTextureMemory("WalkF");
+									MaxFrames = 3;
+								}
+							}
+						}
+						else if (gamepad) {
+							VelocityX = 0;
+							moving = false;
+						}
+						if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_WEST)) {
+							CanMove = false;
+							CanJump = false;
+							CurrentFrame = 0;
+							FrameTimer = 0;
+							Attacking = true;
+							moving = false;
+							currentLoadedSurface = flipped ? ARFL.findTextureMemory("AttackF") : ARFL.findTextureMemory("AttackN");
+							MaxFrames = 7;
+							FRAME_HEIGHT = 200;
+							FRAME_WIDTH = 100;
+							FRAME_DELAY = 2.0f;
+						}
+
+						if (SCore.keyDown(SDL_SCANCODE_F3)) {
+							if (!debug_mode_state) {
+								SARFL_globals::gameHandler.DEBUG_COLLISION = !SARFL_globals::gameHandler.DEBUG_COLLISION;
+								debug_mode_state = true;
+							}
+						}
+
+						if (SARFL_globals::gameHandler.DEBUG_COLLISION) {
+							ARFL.addFRectToRenderList({ MouseX.value(), MouseY.value(), 10, 10}, {255, 255, 255, 255}, TOP);
+						}
+
+					}
+					if (SCore.keyDown(SDL_SCANCODE_ESCAPE)) {
+						quit = true;
+					}
+			#pragma endregion
+
+			#pragma region ANIMATIONS AND ACTIONS
+					if (CurrentFrame >= MaxFrames) {
+						CurrentFrame = 0;
+						FrameTimer = 0;
+					}
+					if (FrameTimer * 60 >= FRAME_DELAY) {
+						FrameTimer = 0;
+						CurrentFrame++;
+
+						if (CurrentFrame >= MaxFrames) {
+							if (!Attacking) {
+								CurrentFrame = 0;
+								CanMove = true;
+								CanJump = true;
+								FRAME_HEIGHT = 200;
+								FRAME_WIDTH = 100;
+								FRAME_DELAY = 4.0;
+								if (Falling) {
+									fall_transition_completed = true;
+								}
+							}
+							else {
+								CurrentFrame = 0;
+							}
+						}
+					}
+					destRect.x = mainPlayer.ImageX;
+					destRect.y = mainPlayer.ImageY;
+					destRect.w = FRAME_WIDTH;
+					destRect.h = FRAME_HEIGHT;
+
+					if (VelocityY > 0) {
+						Falling = true;
+					}
+
+					if (Jumping || Falling && !Attacking) {
+						if (VelocityY < 0) {
+							currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+							Jumping = true;
+							coyoteTimer = coyoteMax;
+							Falling = false;
+							if (flipped) {
+								PS.addParticles({ 30, { {destRect.x + destRect.w / 2 + 15, destRect.y + destRect.h - 5, 8, 8}, {0}, nullptr, 1.4f, 0.0f, 80.0f, 20.0f, 2.0f, 2.0f, {}, true, true, ALLAROUND, {0, 0, 0, 255}, 2.5f }, 10 });
+							}
+							else {
+								PS.addParticles({ 30, { {destRect.x + destRect.w / 2 - 15, destRect.y + destRect.h - 5, 8, 8}, {0}, nullptr, 1.4f, 0.0f, 80.0f, 20.0f, 2.0f, 2.0f, {}, true, true, ALLAROUND, {0, 0, 0, 255}, 2.5f }, 10 });
+							}
+							MaxFrames = 1;
+							CurrentFrame = 0;
+						}
+						else if (VelocityY > 5) {
+							currentLoadedSurface = flipped ? ARFL.findTextureMemory("FallF") : ARFL.findTextureMemory("FallN");
+							FRAME_DELAY = 5;
+							MaxFrames = 2;
+							if (fall_transition_completed) {
+								CurrentFrame = 1;
+							}
+							else {
+								FrameTimer += 0.5f * delta_time;
+							}
+							Falling = true;
+							Jumping = false;
+							if (CurrentFrame >= 2) {
+								CurrentFrame = 0;
+							}
+							if (jump_state && !coyote_state) {
+								coyoteTimer = coyoteMax;
+							}
+							if (coyoteTimer < coyoteMax) {
+								coyote_state = true;
+								coyoteTimer++;
+							}
+							else {
+								CanJump = false;
+								jump_state = false;
+							}
+						}
+					}
+					if (moving == true && CanMove == true) {
+						FrameTimer += 0.5f * delta_time;
+						if (FrameTimer >= FRAME_DELAY) {
+							FrameTimer = 0;
+							CurrentFrame++;
+							if (CurrentFrame >= MaxFrames) {
+								CurrentFrame = 0;
+							}
+						}
+						if (CurrentFrame == 1 || CurrentFrame == 3) {
+							if (!step_particles_emitted) {
+								if (flipped) {
+									PS.addParticles({ 10, { {destRect.x + 5, destRect.y + destRect.h - 10, 5, 5}, {0}, nullptr, 1.4f, 0.0f, 40.0f, 20.0f, 2.0f, 2.0f, {}, true, true, TOPRIGHT, {0, 0, 0, 255}, 2.5f }, 2 });
+								}
+								else {
+									PS.addParticles({ 10, { {destRect.x + destRect.w - 25, destRect.y + destRect.h - 10, 5, 5}, {0}, nullptr, 1.4f, 0.0f, 40.0f, 20.0f, 2.0f, 2.0f, {}, true, true, TOPLEFT, {0, 0, 0, 255}, 2.5f }, 2 });
+								}
+								step_particles_emitted = true;
+							}
+						}
+						else {
+							step_particles_emitted = false;
+						}
+					}
+					else if (Attacking == true) {
+						FrameTimer += 0.5f * delta_time;
+						CanMove = false;
+						VelocityX = 0;
+						VelocityY = 0;
+						currentLoadedSurface = flipped ? ARFL.findTextureMemory("AttackF") : ARFL.findTextureMemory("AttackN");
+						MaxFrames = 6;
+						FRAME_DELAY = 1.0f;
+						FRAME_HEIGHT = 200;
+						FRAME_WIDTH = 100;
+					}
+
+					if (KnockbackActive == true) {
+						if (KnockbackTimer >= KnockbackDuration) {
+							KnockbackActive = false;
+							KnockbackTimer = 0;
+							CanMove = true;
+						}
+						else {
+							Jumping = true;
+							CanMove = false;
+							KnockbackTimer++;
+							VelocityX = -KnockbackX;
+							VelocityY = -KnockbackY;
+						}
+					}
+
+					if (!moving && !Jumping && !Falling && !Attacking) {
+						MaxFrames = 6;
+						FRAME_HEIGHT = 200;
+						FRAME_WIDTH = 100;
+						FRAME_DELAY = 10;
+						if (flipped) {
+							currentLoadedSurface = ARFL.findTextureMemory("IdleF");
+						}
+						else {
+							currentLoadedSurface = ARFL.findTextureMemory("IdleN");
+						}
+						FrameTimer += 0.5f * delta_time;
+						if (!Jumping && !Falling) {
+							FrameTimer += 0.5f * delta_time;
+							if (FrameTimer >= FRAME_DELAY) {
+								FrameTimer = 0;
+								CurrentFrame++;
+								if (CurrentFrame >= MaxFrames) {
+									CurrentFrame = 0;
+								}
+							}
+						}
+					}
+					SDL_FRect srcRect;
+					srcRect.x = CurrentFrame * FRAME_WIDTH;
+					srcRect.y = 0;
+					srcRect.w = FRAME_WIDTH;
+					srcRect.h = FRAME_HEIGHT;
+			#pragma endregion
+
+			#pragma region LEVEL INTERACTION
+					SDL_FRect DetectionBox;
+					DetectionBox.x = destRect.x;
+					DetectionBox.y = destRect.y;
+					DetectionBox.w = 100;
+					DetectionBox.h = 200;
+					auto [touchingRight, rightEdgeY] = SARFL_globals::gameHandler.TouchingRightEdge(DetectionBox);
+					auto [touchingLeft, LeftEdgeY] = SARFL_globals::gameHandler.TouchingLeftEdge(DetectionBox);
+					auto [touchingBottom, bottomY] = SARFL_globals::gameHandler.TouchingBottomEdge(DetectionBox);
+					auto [touchingTop, topY] = SARFL_globals::gameHandler.TouchingTopEdge(DetectionBox);
+					if (touchingRight) {
+						VelocityX = 0;
+						mainPlayer.ImageX = 64;
+						VelocityY = 0;
+						mainPlayer.ImageY = rightEdgeY - destRect.h;
+						SARFL_globals::gameHandler.playergame.ImageX = mainPlayer.ImageX;
+						SARFL_globals::gameHandler.ChangeLevel(1, 0);
+					}
+					else if (touchingLeft) {
+						SARFL_globals::gameHandler.ChangeLevel(-1, 0);
+						VelocityX = 0;
+						mainPlayer.ImageX = SARFL_globals::gameHandler.levelend - 128;
+						VelocityY = 0;
+						mainPlayer.ImageY = LeftEdgeY - destRect.h;
+						SARFL_globals::gameHandler.playergame.ImageX = mainPlayer.ImageX;
+						SARFL_globals::gameHandler.playergame.ImageY = mainPlayer.ImageY;
+						if (SARFL_globals::gameHandler.ScrollingLevelX) {
+							SARFL_globals::gameHandler.setOffset(mainPlayer.ImageX / 64 - (SCREENWIDTH / 64 / 2), mainPlayer.ImageY / 64 - (SCREENHEIGHT / 64 / 2), "left");
+							mainPlayer.ImageX = (SARFL_globals::gameHandler.levelend - 128) - SARFL_globals::gameHandler.offsetX;
+						}
+					}
+					else if (touchingBottom) {
+						VelocityY = 0;
+						VelocityX = 0;
+						SARFL_globals::gameHandler.ChangeLevel(0, 1);
+						auto [DEX, DEY] = SARFL_globals::gameHandler.getDECoords();
+						mainPlayer.ImageX = DEX;
+						mainPlayer.ImageY = DEY - FRAME_HEIGHT;   // put feet on the tile
+						if (ImageY < 0) ImageY = 0;    // prevent off-screen spawn
+						SARFL_globals::gameHandler.playergame.ImageX = mainPlayer.ImageX;
+						SARFL_globals::gameHandler.playergame.ImageY = mainPlayer.ImageY;
+						SARFL_globals::gameHandler.setOffset(mainPlayer.ImageX / 64 - (SCREENWIDTH / 64 / 2), mainPlayer.ImageY / 64 - (SCREENHEIGHT / 64 / 2), "top");
+					}
+					else if (touchingTop) {
+						VelocityY = 0;
+						VelocityX = 0;
+						SARFL_globals::gameHandler.ChangeLevel(0, -1);
+						auto [UEX, UEY] = SARFL_globals::gameHandler.getUECoords();
+						mainPlayer.ImageX = UEX;
+						mainPlayer.ImageY = UEY - FRAME_HEIGHT;
+						if (mainPlayer.ImageY < 0) mainPlayer.ImageY = 0; // prevent instant retrigger
+						SARFL_globals::gameHandler.playergame.ImageX = mainPlayer.ImageX;
+						SARFL_globals::gameHandler.playergame.ImageY = mainPlayer.ImageY;
+						SARFL_globals::gameHandler.setOffset(mainPlayer.ImageX / 64 - (SCREENWIDTH / 64 / 2), mainPlayer.ImageY / 64 - (SCREENHEIGHT / 64 / 2), "bottom");
+					}
+
+					SDL_FRect tempRect = DetectionBox;
+					if (flipped) {
+						tempRect.x -= destRect.w / 2 - 40;
 					}
 					else {
-						SDL_Log("Failed to open gamepad: %s", SDL_GetError());
+						tempRect.x += destRect.w / 2 - 40;
 					}
-				}
-				if (ids) SDL_free(ids);
-			}
-			if (e.type == SDL_EVENT_KEY_UP) {
-				if (e.key.scancode == SDL_SCANCODE_D || e.key.scancode == SDL_SCANCODE_A) {
-					VelocityX = 0;
-					moving = false;
-				}
-				if (e.key.scancode == SDL_SCANCODE_I) {
-					inv_button_new_press = false;
-					if (!KnockbackActive) {
+					bool XOverlapped;
+					int XBarrier;
+
+					if (flipped) {
+						XOverlapped = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlapX(tempRect, true).first;
+						XBarrier = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlapX(tempRect, true).second;
+					}
+					else {
+						XOverlapped = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlapX(tempRect, false).first;
+						XBarrier = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlapX(tempRect, false).second;
+					}
+
+					if (!XOverlapped || PassiveKnockbackActive) {
+						if (!PassiveKnockbackActive && !KnockbackActive) {
+							CanMove = true;
+						}
+						if (moving || KnockbackActive || PassiveKnockbackActive) {
+							VelocityX += Friction * delta_time;
+
+							if (flipped == true) {
+								mainPlayer.ImageX += -VelocityX * delta_time;
+							}
+							else {
+								mainPlayer.ImageX += VelocityX * delta_time;
+							}
+							if (VelocityX > maxSpeed) {
+								VelocityX = maxSpeed;
+							}
+							if (VelocityX < -maxSpeed) {
+								VelocityX = -maxSpeed;
+							}
+
+							if (PassiveKnockbackActive) {
+								PKnockbackTimer++;
+								if (PKnockbackTimer >= PKnockbackDuration) {
+									PassiveKnockbackActive = false;
+									PKnockbackTimer = 0;
+								}
+							}
+						}
+						else {
+							VelocityX = 0;
+							if (!PassiveKnockbackActive) {
+								PassiveKnockbackActive = false;
+							}
+						}
+						// Keep the moving flag consistent with actual horizontal velocity
+						if (!KnockbackActive && !PassiveKnockbackActive) {
+							if (VelocityX == 0) {
+								moving = false;
+							}
+							else {
+								moving = true;
+							}
+						}
+					}
+					else {
+						VelocityX = 0;
+					}
+
+					if (mainPlayer.ImageX >= SCREENWIDTH - 200 && SARFL_globals::gameHandler.levelLoading) {
+						bool Scrolling = SARFL_globals::gameHandler.ChangeCameraOffsetFront(0.07f);
+						if (Scrolling) {
+							mainPlayer.ImageX = SCREENWIDTH - 202;
+						}
+					}
+					if (mainPlayer.ImageX <= 200 && SARFL_globals::gameHandler.levelLoading) {
+						bool Scrolling = SARFL_globals::gameHandler.ChangeCameraOffsetBack(0.07f);
+						if (Scrolling) {
+							mainPlayer.ImageX = 201;
+						}
+					}
+					else {
+						SARFL_globals::gameHandler.doneTransitioningX = true;
+					}
+
+					if (mainPlayer.ImageX >= SCREENWIDTH / 2 && SARFL_globals::gameHandler.doneTransitioningX) {
+						bool Scrolling = SARFL_globals::gameHandler.ChangeCameraOffsetFront(VelocityX / 50);
+						if (Scrolling) {
+							mainPlayer.ImageX = SCREENWIDTH / 2;
+						}
+					}
+					if (mainPlayer.ImageX <= SCREENWIDTH / 2 - 5 && SARFL_globals::gameHandler.doneTransitioningX) {
+						bool Scrolling = SARFL_globals::gameHandler.ChangeCameraOffsetBack(VelocityX / 50);
+						if (Scrolling) {
+							mainPlayer.ImageX = SCREENWIDTH / 2 - 5;
+						}
+					}
+					if (can_update_y) {
+						VelocityY += Gravity * delta_time;
+						mainPlayer.ImageY += VelocityY * delta_time;
+						bool hasPlatformOverlap = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlap(DetectionBox, VelocityY).first;
+						int GroundY = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlap(DetectionBox, VelocityY).second;
+						if (hasPlatformOverlap && mainPlayer.ImageY > GroundY - DetectionBox.h && mainPlayer.ImageY < GroundY && VelocityY > 0 && !Jumping) {
+							if (GroundY > 0) {
+								mainPlayer.ImageY = GroundY - destRect.h + 1;
+							}
+							else {
+								SDL_Log("Warning: Invalid GroundY");
+							}
+							VelocityY = 0;
+							if (Falling == true && !SARFL_globals::gameHandler.levelLoading) {
+								PS.addParticles({ 20, { {destRect.x + destRect.w / 2, destRect.y + destRect.h, 5, 5}, {0}, nullptr, 1.4f, 0.0f, 40.0f, 20.0f, 2.0f, 2.0f, {}, true, true, UP, {0, 0, 0, 255}, 2.5f }, 10 });
+							}
+							Jumping = false;
+							Falling = false;
+							SARFL_globals::gameHandler.toggleYTrans();
+							if (!Attacking) {
+								if (!moving) {
+									if (flipped) {
+										currentLoadedSurface = ARFL.findTextureMemory("IdleF");
+									}
+									else {
+										currentLoadedSurface = ARFL.findTextureMemory("IdleN");
+									}
+									MaxFrames = 6;
+									FRAME_HEIGHT = 200;
+									FRAME_WIDTH = 100;
+									FRAME_DELAY = 10;
+								}
+								else {
+									if (!flipped) {
+										currentLoadedSurface = ARFL.findTextureMemory("WalkN");
+									}
+									else {
+										currentLoadedSurface = ARFL.findTextureMemory("WalkF");
+									}
+									MaxFrames = 4;
+									FRAME_HEIGHT = 200;
+									FRAME_WIDTH = 100;
+									FRAME_DELAY = 4;
+								}
+								CanJump = true;
+								jumpInitiated = false;
+								coyoteTimer = 0;
+								fall_transition_completed = false;
+								alreadyAirAttacked = false;
+							}
+						}
+						else if (mainPlayer.ImageY > GroundY) {
+							VelocityY = 10;
+						}
+					}
+
+					auto [scrollingY, scrollingUp] = SARFL_globals::gameHandler.ChangeCameraOffsetUp(mainPlayer.ImageY, VelocityY);
+
+					if (scrollingY) {
+						if (scrollingUp) {
+							mainPlayer.ImageY += 384.0f * delta_time;
+						}
+						else {
+							mainPlayer.ImageY -= 384.0f * delta_time;
+						}
+					}
+					SARFL_globals::gameHandler.CheckForCoinOverlap(&DetectionBox);
+			#pragma endregion
+
+			#pragma region RENDERING
+					SDL_FRect SecondarySrc;
+					SecondarySrc.y = 47;
+					SecondarySrc.x = 47;
+					SecondarySrc.w = 206;
+					SecondarySrc.h = 56;
+
+					std::string moneyStr = std::to_string(Money);
+					const char* moneyCStr = moneyStr.c_str();
+					moneySurf = TTF_RenderText_Blended(font, moneyCStr, strlen(moneyCStr), color);
+					ARFL.replaceTextureMemory("moneyTexture", nullptr, SDL_CreateTextureFromSurface(renderer, moneySurf));
+					SDL_DestroySurface(moneySurf);
+					moneySurf = nullptr;
+
+					SDL_FRect TextRect;
+					TextRect.y = 110;
+					TextRect.x = 80;
+					float textW, textH;
+					if (!SDL_GetTextureSize(ARFL.findTextureMemory("moneyTexture"), &textW, &textH)) {
+						//std::cout << "Failed to get texture size: " << SDL_GetError() << "\n";
+					}
+					TextRect.w = textW;
+					TextRect.h = textH;
+
+					SDL_FRect CIRect;
+					CIRect.y = 110;
+					CIRect.x = 50;
+					CIRect.w = 25;
+					CIRect.h = 25;
+					healthBar.Update(Player::PlayerHealth, Player::MaxHealth);
+					SARFL_globals::gameHandler.playergame.ImageX = mainPlayer.ImageX;
+					if (inventoryToggled) {
+						ARFL.addContainerToRenderList(inventory_container_id, MIDDLE, true, false);
+						CanMove = false;
+					}
+					else {
+						ARFL.addContainerToRenderList(inventory_container_id, MIDDLE, false, true);
 						CanMove = true;
 					}
-				}
-			}
-		}
-
-		if (!game.levelLoading) {
-
-			float x = SDL_GetGamepadAxis(gamepad, SDL_GAMEPAD_AXIS_LEFTX) / 32767.0f;
-
-
-			const float deadzone = 0.9f;
-
-			if (SCore.keyDown(SDL_SCANCODE_W) && CanJump) {
-				if (VelocityY > maxVelY || coyoteTimer < coyoteMax) {
-					if (!Jumping && VelocityY == 0 || coyoteTimer < coyoteMax && !jumpInitiated) {
-						jumpInitiated = true;
-						Jumping = true;
-						SH.playSFX(2, 0.35f);
-						VelocityY = -JumpPower;
-						MaxFrames = 1;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 100;
-						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+					if (attackCooldown > 0 && !Attacking) {
+						attackCooldown -= delta_time;
 					}
-					else if (Jumping && VelocityY < 0 && jumpInitiated) {
-						Jumping = true;
-						VelocityY -= JumpPower;
-						MaxFrames = 1;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 100;
-						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
-					}
+					SARFL_globals::gameHandler.GameUpdate(darkmatter, player);
+					SARFL_globals::gameHandler.MainDraw(currentLoadedSurface, srcRect, destRect, SecondarySrc, ARFL.findTextureMemory("moneyTexture"), TextRect, TextRect, ARFL.findTextureMemory("TinCoin"), CIRect);
+					SARFL_globals::gameHandler.CheckForEnemyHit(DetectionBox, flipped, mainPlayer);
+			#pragma endregion
+		}
+	#pragma endregion
 
-				}
-				else {
-					CanJump = false;
-				}
-			}
-
-			if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH)) {
-				if (VelocityY > maxVelY) {
-					if (!Jumping && VelocityY == 0) {
-						Jumping = true;
-						SH.playSFX(2, 0.35f);
-						VelocityY -= JumpPower;
-						MaxFrames = 1;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 100;
-						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
-					}
-					else if (Jumping && VelocityY < 0) {
-						Jumping = true;
-						VelocityY -= JumpPower;
-						MaxFrames = 1;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 100;
-						FRAME_DELAY = 4.0f;
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
-					}
-				}
-				else {
-					CanJump = false;
-				}
-			}
-
-			auto[is_mouse_down, MouseX, MouseY] = SCore.mouseDown(true);
-
-			if (is_mouse_down && !Attacking) {
-				CanMove = false;
-				CanJump = false;
-				CurrentFrame = 0;
-				FrameTimer = 0;
-				Attacking = true;
-				moving = false;
-				if (MouseY < SCREENHEIGHT / 2) {
-					if (Jumping || Falling) {
-						attackType = "Air up";
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("AirUpAttackF") : ARFL.findTextureMemory("AirUpAttackN");
-						MaxFrames = 6;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 100;
-						FRAME_DELAY = 3.0f;
-					}
-					else {
-						attackType = "Ground up";
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("GroundUpAttackF") : ARFL.findTextureMemory("GroundUpAttackN");
-						MaxFrames = 10;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 200;
-						FRAME_DELAY = 2.5;
-					}
-				}
-				else {
-					attackType = "Normal";
-					currentLoadedSurface = flipped ? ARFL.findTextureMemory("AttackF") : ARFL.findTextureMemory("AttackN");
-					MaxFrames = 4;
-					FRAME_HEIGHT = 200;
-					FRAME_WIDTH = 100;
-				}
-			}
-
-			if (SCore.keyDown(SDL_SCANCODE_I)) {
-				if (!inv_button_last_press) {
-					inventoryToggled = !inventoryToggled;
-					inv_button_new_press = true;
-				}
-			}
-			if (SCore.keyDown(SDL_SCANCODE_A) && CanMove && !Attacking) {
-				VelocityX -= -speed;
-				flipped = true;
-				moving = true;
-				if (!Jumping && !Falling) {
-					currentLoadedSurface = ARFL.findTextureMemory("WalkF");
-					MaxFrames = 8;
-					FRAME_HEIGHT = 200;
-					FRAME_WIDTH = 100;
-					FRAME_DELAY = 3;
-				}
-			}
-
-			if (SCore.keyDown(SDL_SCANCODE_D) && CanMove && !Attacking) {
-				VelocityX += speed;
-				flipped = false;
-				moving = true;
-				if (!Jumping && !Falling) {
-					currentLoadedSurface = ARFL.findTextureMemory("WalkN");
-					MaxFrames = 8;
-					FRAME_HEIGHT = 200;
-					FRAME_WIDTH = 100;
-					FRAME_DELAY = 3;
-				}
-			}
-
-			if (gamepad && x > deadzone) {
-				if (CanMove && !Attacking) {
-					VelocityX += speed;
-					flipped = false;
-					moving = true;
-					if (!Jumping && !Falling) {
-						currentLoadedSurface = ARFL.findTextureMemory("WalkN");
-						MaxFrames = 3;
-					}
-				}
-			}
-			else if (gamepad && x < -deadzone) {
-				if (CanMove && !Attacking) {
-					VelocityX -= -speed;
-					flipped = true;
-					moving = true;
-					if (!Jumping && !Falling) {
-						currentLoadedSurface = ARFL.findTextureMemory("WalkF");
-						MaxFrames = 3;
-					}
-				}
-			}
-			else if (gamepad) {
-				VelocityX = 0;
-				moving = false;
-			}
-			if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_WEST)) {
-				CanMove = false;
-				CanJump = false;
-				CurrentFrame = 0;
-				FrameTimer = 0;
-				Attacking = true;
-				moving = false;
-				if (MouseY < SCREENHEIGHT / 2) {
-					if (Jumping || Falling) {
-						attackType = "Air up";
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("AirUpAttackF") : ARFL.findTextureMemory("AirUpAttackN");
-						MaxFrames = 6;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 100;
-						FRAME_DELAY = 4.0f;
-					}
-					else {
-						attackType = "Ground up";
-						currentLoadedSurface = flipped ? ARFL.findTextureMemory("GroundUpAttackF") : ARFL.findTextureMemory("GroundUpAttackN");
-						MaxFrames = 10;
-						FRAME_HEIGHT = 200;
-						FRAME_WIDTH = 200;
-						FRAME_DELAY = 2.5;
-					}
-				}
-				else {
-					attackType = "Normal";
-					currentLoadedSurface = flipped ? ARFL.findTextureMemory("AttackF") : ARFL.findTextureMemory("AttackN");
-					MaxFrames = 4;
-					FRAME_HEIGHT = 200;
-					FRAME_WIDTH = 100;
-				}
-			}
-
-			if (SCore.keyDown(SDL_SCANCODE_F3)) {
-				game.DEBUG_COLLISION = !game.DEBUG_COLLISION;
-			}
-
-		}
-		if (SCore.keyDown(SDL_SCANCODE_ESCAPE)) {
-			quit = true;
-		}
-#pragma endregion
-
-#pragma region ANIMATIONS AND ACTIONS
-		if (FrameTimer >= FRAME_DELAY) {
-			FrameTimer = 0;
-			CurrentFrame++;
-
-			if (CurrentFrame >= MaxFrames) {
-				CurrentFrame = 0;
-				Attacking = false;
-				AlreadyHit = false;
-				CanMove = true;
-				CanJump = true;
-				if (flipped == true) {
-					currentLoadedSurface = ARFL.findTextureMemory("WalkF");
-				}
-				else {
-					currentLoadedSurface = ARFL.findTextureMemory("WalkN");
-				}
-				FRAME_HEIGHT = 200;
-				FRAME_WIDTH = 100;
-				FRAME_DELAY = 4.0;
-			}
-		}
-		destRect.x = mainPlayer.ImageX;
-		destRect.y = mainPlayer.ImageY;
-		destRect.w = FRAME_WIDTH;
-		destRect.h = FRAME_HEIGHT;
-
-		if (VelocityY > 0) {
-			Falling = true;
-		}
-
-		if (Jumping || Falling && !Attacking) {
-			if (VelocityY < 0) {
-				currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
-				Jumping = true;
-				coyoteTimer = coyoteMax;
-				Falling = false;
-			}
-			else if (VelocityY > 5) {
-			currentLoadedSurface = flipped ? ARFL.findTextureMemory("FallF") : ARFL.findTextureMemory("FallN");
-				Falling = true;
-				Jumping = false;
-				if (coyoteTimer < coyoteMax) {
-					coyoteTimer++;
-				}
-				else {
-					CanJump = false;
-				}
-			}
-		}
-		if (moving == true && CanMove == true) {
-			FrameTimer += 0.5f;
-			if (FrameTimer >= FRAME_DELAY) {
-				FrameTimer = 0;
-				CurrentFrame++;
-
-				if (CurrentFrame >= MaxFrames) {
-					CurrentFrame = 0;
-				}
-			}
-		}
-		else if (Attacking == true) {
-			FrameTimer += 0.5f;
-			SDL_FRect AttackingRect;
-			CanMove = false;
-			VelocityX = 0;
-			if (attackType == "Normal") {
-				AttackingRect.x = flipped ? destRect.x - 50 : destRect.x + 50;
-				AttackingRect.y = destRect.y;
-				AttackingRect.h = FRAME_HEIGHT;
-				AttackingRect.w = FRAME_WIDTH;
-				currentLoadedSurface = flipped ? ARFL.findTextureMemory("AttackF") : ARFL.findTextureMemory("AttackN");
-				MaxFrames = 6;
-				FRAME_DELAY = 2.0f;
-				FRAME_HEIGHT = 200;
-				FRAME_WIDTH = 100;
-				if (CurrentFrame > 3) {
-					attack(AttackingRect);
-				}
-				
-			}
-			else if (attackType == "Air up" || attackType == "Ground up") {
-				AttackingRect.x = destRect.x - 30;
-				AttackingRect.y = destRect.y - 100;
-				AttackingRect.h = 100;
-				AttackingRect.w = 150;
-				if (attackType == "Air up") {
-					currentLoadedSurface = flipped ? ARFL.findTextureMemory("AirUpAttackF") : ARFL.findTextureMemory("AirUpAttackN");
-					MaxFrames = 6;
-					FRAME_DELAY = 4.0f;
-					FRAME_HEIGHT = 200;
-					FRAME_WIDTH = 100;
-				}
-				else if (attackType == "Ground up") {
-					currentLoadedSurface = flipped ? ARFL.findTextureMemory("GroundUpAttackF") : ARFL.findTextureMemory("GroundUpAttackN");
-					MaxFrames = 10;
-					FRAME_HEIGHT = 200;
-					FRAME_WIDTH = 200;
-					FRAME_DELAY = 2.5f;
-				}
-			}
-			game.DebugRects.push_back(AttackingRect);
-		}
-		else {
-			CurrentFrame = 0;
-			FrameTimer = 0;
-		}
-
-		if (KnockbackActive == true) {
-			if (KnockbackTimer >= KnockbackDuration) {
-				KnockbackActive = false;
-				KnockbackTimer = 0;
-				CanMove = true;
-			}
-			else {
-				Jumping = true;
-				CanMove = false;
-				KnockbackTimer++;
-				VelocityX = -KnockbackX;
-				VelocityY = -KnockbackY;
-			}
-		}
-		SDL_FRect srcRect;
-		srcRect.x = CurrentFrame * FRAME_WIDTH;
-		srcRect.y = 0;
-		srcRect.w = FRAME_WIDTH;
-		srcRect.h = FRAME_HEIGHT;
-#pragma endregion
-
-#pragma region LEVEL INTERACTION
-		SDL_FRect DetectionBox;
-		DetectionBox.x = destRect.x;
-		DetectionBox.y = destRect.y;
-		DetectionBox.w = 100;
-		DetectionBox.h = 200;
-		auto [touchingRight, rightEdgeY] = game.TouchingRightEdge(DetectionBox);
-		auto [touchingLeft, LeftEdgeY] = game.TouchingLeftEdge(DetectionBox);
-		auto [touchingBottom, bottomY] = game.TouchingBottomEdge(DetectionBox);
-		auto [touchingTop, topY] = game.TouchingTopEdge(DetectionBox);
-		if (touchingRight) {
-			VelocityX = 0;
-			mainPlayer.ImageX = 64;
-			VelocityY = 0;
-			mainPlayer.ImageY = rightEdgeY - destRect.h;
-			game.playergame.ImageX = mainPlayer.ImageX;
-			game.ChangeLevel(1, 0);
-		}
-		else if (touchingLeft) {
-			game.ChangeLevel(-1, 0);
-			VelocityX = 0;
-			mainPlayer.ImageX = game.levelend - 128;
-			VelocityY = 0;
-			mainPlayer.ImageY = LeftEdgeY - destRect.h;
-			game.playergame.ImageX = mainPlayer.ImageX;
-			game.playergame.ImageY = mainPlayer.ImageY;
-			if (game.ScrollingLevelX) {
-				game.setOffset(mainPlayer.ImageX / 64 - (SCREENWIDTH / 64 / 2), mainPlayer.ImageY / 64 - (SCREENHEIGHT / 64 / 2), "left");
-				mainPlayer.ImageX = (game.levelend - 128) - game.offsetX;
-			}
-		}
-		else if (touchingBottom) {
-			VelocityY = 0;
-			VelocityX = 0;
-			game.ChangeLevel(0, 1);
-			auto [DEX, DEY] = game.getDECoords();
-			mainPlayer.ImageX = DEX;
-			mainPlayer.ImageY = DEY - FRAME_HEIGHT;   // put feet on the tile
-			if (ImageY < 0) ImageY = 0;    // prevent off-screen spawn
-			game.playergame.ImageX = mainPlayer.ImageX;
-			game.playergame.ImageY = mainPlayer.ImageY;
-			game.setOffset(mainPlayer.ImageX / 64 - (SCREENWIDTH / 64 / 2), mainPlayer.ImageY / 64 - (SCREENHEIGHT / 64 / 2), "top");
-		}
-		else if (touchingTop) {
-			VelocityY = 0;
-			VelocityX = 0;
-			game.ChangeLevel(0, -1);
-			auto [UEX, UEY] = game.getUECoords();
-			mainPlayer.ImageX = UEX;
-			mainPlayer.ImageY = UEY - FRAME_HEIGHT;
-			if (mainPlayer.ImageY < 0) mainPlayer.ImageY = 0; // prevent instant retrigger
-			game.playergame.ImageX = mainPlayer.ImageX;
-			game.playergame.ImageY = mainPlayer.ImageY;
-			game.setOffset(mainPlayer.ImageX / 64 - (SCREENWIDTH / 64 / 2), mainPlayer.ImageY / 64 - (SCREENHEIGHT / 64 / 2), "bottom");
-		}
-
-		SDL_FRect tempRect = DetectionBox;
-		if (flipped) {
-			tempRect.x -= destRect.w / 2 - 40;
-		}
-		else {
-			tempRect.x += destRect.w / 2 - 40;
-		}
-		bool XOverlapped;
-		int XBarrier;
-
-		if (flipped) {
-			XOverlapped = game.CheckForPlayerPlatformOverlapX(tempRect, true).first;
-			XBarrier = game.CheckForPlayerPlatformOverlapX(tempRect, true).second;
-		}
-		else {
-			XOverlapped = game.CheckForPlayerPlatformOverlapX(tempRect, false).first;
-			XBarrier = game.CheckForPlayerPlatformOverlapX(tempRect, false).second;
-		}
-
-		if (!XOverlapped || PassiveKnockbackActive) {
-			if (!PassiveKnockbackActive && !KnockbackActive) {
-				CanMove = true;
-			}
-			if (moving || KnockbackActive || PassiveKnockbackActive) {
-				VelocityX += Friction;
-
-				if (flipped == true) {
-					mainPlayer.ImageX += -VelocityX;
-				}
-				else {
-					mainPlayer.ImageX += VelocityX;
-				}
-				if (VelocityX > maxSpeed) {
-					VelocityX = maxSpeed;
-				}
-				if (VelocityX < -maxSpeed) {
-					VelocityX = -maxSpeed;
-				}
-
-				if (PassiveKnockbackActive) {
-					PKnockbackTimer++;
-					if (PKnockbackTimer >= PKnockbackDuration) {
-						PassiveKnockbackActive = false;
-						PKnockbackTimer = 0;
-					}
-				}
-			}
-			else {
-				VelocityX = 0;
-				if (!PassiveKnockbackActive) {
-					PassiveKnockbackActive = false;
-				}
-			}
-		}
-		else {
-			VelocityX = 0;
-			/*if (!Jumping) {
-				if (XBarrier < mainPlayer.ImageX) {
-					mainPlayer.ImageX += 1;
-					Player::ImageX += 1;
-				}
-				else if (XBarrier > mainPlayer.ImageX) {
-					mainPlayer.ImageX -= 1;
-					Player::ImageX -= 1;
-				}
-			}
-			else {
-				if (XBarrier < mainPlayer.ImageX) {
-					mainPlayer.ImageX += 2;
-					Player::ImageX += 2;
-					Jumping = true;
-				}
-				else if (XBarrier > mainPlayer.ImageX) {
-					mainPlayer.ImageX -= 2;
-					Player::ImageX -= 2;
-					Jumping = true;
-				}
-			}*/
-		}
-
-		if (mainPlayer.ImageX >= SCREENWIDTH - 200 && game.levelLoading) {
-			bool Scrolling = game.ChangeCameraOffsetFront(0.07f);
-			if (Scrolling) {
-				mainPlayer.ImageX = SCREENWIDTH - 202;
-			}
-		}
-		if (mainPlayer.ImageX <= 200 && game.levelLoading) {
-			bool Scrolling = game.ChangeCameraOffsetBack(0.07f);
-			if (Scrolling) {
-				mainPlayer.ImageX = 201;
-			}
-		}
-		else {
-			game.doneTransitioningX = true;
-		}
-
-		if (mainPlayer.ImageX >= SCREENWIDTH / 2 && game.doneTransitioningX) {
-			bool Scrolling = game.ChangeCameraOffsetFront(0.05f);
-			if (Scrolling) {
-				mainPlayer.ImageX = SCREENWIDTH / 2 - 2;
-			}
-		}
-		if (mainPlayer.ImageX <= SCREENWIDTH / 2 - 5 && game.doneTransitioningX) {
-			bool Scrolling = game.ChangeCameraOffsetBack(0.05f);
-			if (Scrolling) {
-				mainPlayer.ImageX = SCREENWIDTH / 2 - 3;
-			}
-		}
-		VelocityY += Gravity;
-		mainPlayer.ImageY += VelocityY;
-		bool hasPlatformOverlap = game.CheckForPlayerPlatformOverlap(DetectionBox, VelocityY).first;
-		int GroundY = game.CheckForPlayerPlatformOverlap(DetectionBox, VelocityY).second;
-		if (hasPlatformOverlap && mainPlayer.ImageY > GroundY - DetectionBox.h && mainPlayer.ImageY < GroundY && VelocityY > 0 && !Jumping) {
-			if (GroundY > 0) {
-				mainPlayer.ImageY = GroundY - destRect.h + 1;
-			}
-			else {
-				SDL_Log("Warning: Invalid GroundY");
-			}
-			VelocityY = 0;
-			Jumping = false;
-			Falling = false;
-			game.toggleYTrans();
-			if (!Attacking) {
-				if (!flipped) {
-					currentLoadedSurface = ARFL.findTextureMemory("WalkN");
-				}
-				else {
-					currentLoadedSurface = ARFL.findTextureMemory("WalkF");
-				}
-				CanJump = true;
-				jumpInitiated = false;
-				coyoteTimer = 0;
-			}
-		}
-		else if (mainPlayer.ImageY > GroundY) {
-			VelocityY = 10;
-		}
-
-		auto [scrollingY, scrollingUp] = game.ChangeCameraOffsetUp(mainPlayer.ImageY, VelocityY);
-
-		if (scrollingY) {
-			if (scrollingUp) {
-				mainPlayer.ImageY += 6.4f;
-			}
-			else {
-				mainPlayer.ImageY -= 6.4f;
-			}
-		}
-		game.CheckForCoinOverlap(&DetectionBox);
-#pragma endregion
-
-#pragma region RENDERING
-		SDL_FRect SecondarySrc;
-		SecondarySrc.y = 47;
-		SecondarySrc.x = 47;
-		SecondarySrc.w = 206;
-		SecondarySrc.h = 56;
-
-		std::string moneyStr = std::to_string(Money);
-		const char* moneyCStr = moneyStr.c_str();
-		moneySurf = TTF_RenderText_Blended(font, moneyCStr, strlen(moneyCStr), color);
-		ARFL.replaceTextureMemory("moneyTexture", nullptr, SDL_CreateTextureFromSurface(renderer, moneySurf));
-		SDL_DestroySurface(moneySurf);
-		moneySurf = nullptr;
-
-		SDL_FRect TextRect;
-		TextRect.y = 110;
-		TextRect.x = 80;
-		float textW, textH;
-		if (!SDL_GetTextureSize(ARFL.findTextureMemory("moneyTexture"), &textW, &textH)) {
-			//std::cout << "Failed to get texture size: " << SDL_GetError() << "\n";
-		}
-		TextRect.w = textW;
-		TextRect.h = textH;
-
-		SDL_FRect CIRect;
-		CIRect.y = 110;
-		CIRect.x = 50;
-		CIRect.w = 25;
-		CIRect.h = 25;
-		healthBar.Update(Player::PlayerHealth, Player::MaxHealth);
-		game.playergame.ImageX = mainPlayer.ImageX;
-		if (inventoryToggled) {
-			ARFL.addContainerToRenderList(inventory_container_id, MIDDLE, true, false);
-			CanMove = false;
-		}
-		else {
-			ARFL.addContainerToRenderList(inventory_container_id, MIDDLE, false, true);
-			CanMove = true;
-		}
-		game.GameUpdate();
-		game.MainDraw(currentLoadedSurface, srcRect, destRect, SecondarySrc, ARFL.findTextureMemory("moneyTexture"), TextRect, TextRect, ARFL.findTextureMemory("TinCoin"), CIRect);
-		game.CheckForEnemyHit(DetectionBox, flipped, mainPlayer);
-		inv_button_last_press = inv_button_new_press;
-		SDL_Delay(16);
-#pragma endregion
-	}
-#pragma endregion
-#pragma region CLEANUP
-	game.RelieveTextures(Money, PlayerHealth, path, progress);
-	if (gamepad) { SDL_CloseGamepad(gamepad); gamepad = nullptr; }
-	TTF_CloseFont(font);
-#pragma endregion
+	#pragma region CLEANUP
+		SARFL_globals::gameHandler.RelieveTextures(Money, PlayerHealth, path, progress);
+		if (gamepad) { SDL_CloseGamepad(gamepad); gamepad = nullptr; }
+		TTF_CloseFont(font);
+	#pragma endregion
 }
 #pragma endregion

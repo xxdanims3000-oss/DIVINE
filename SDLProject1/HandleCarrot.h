@@ -8,10 +8,8 @@
 #include <string>
 #include <vector>
 #include <map>
-#include "sarfl.h"
 
 class Player;
-class GameHandler;
 
 struct attackEffectStruct {
 	bool doesKnockback = false;
@@ -26,7 +24,7 @@ struct EnemyAnimStruct {
 	int frame_width = 0;
 	int frame_height = 0;
 	SDL_Texture* animation_fp = nullptr;
-	int frame_delay = 0;
+	float frame_delay = 0.0f;
 };
 
 struct specialAttackStruct {
@@ -48,29 +46,29 @@ struct EnemyAnims {
 
 class Enemy {
 public:
-	int carrotY = -10;
-	int carrotX = 300;
+	float carrotY = 0.0f;
+	float carrotX = 0.0f;
 	bool hurt = false;
 	bool flipped = false;
-	int HurtCooldown = 0;
-	const int MaxHurtCooldown = 16;
-	int DeadCooldown = 0;
-	const int MaxDeadCooldown = 90;
+	float HurtCooldown = 0.0f;
+	const float MaxHurtCooldown = 16.0f / 60.0f;
+	float DeadCooldown = 0.0f;
+	const float MaxDeadCooldown = 1.5f;
 	bool DoesKnockback = false;
 	bool Alive = true;
 	bool isDead = false;
-	float Health = 100;
-	int velocityX = 0;
+	float Health = 100.0f;
+	float velocityX = 0.0f;
 	SDL_Texture* enemyCurrentLoadedSurface = nullptr;
 	SDL_FRect enemySrc = {};
 	SDL_FRect enemyDest = {};
 
 	// Animation
-	int Frametimer = 0;
+	float Frametimer = 0;
 	int Currentframe = 0;
 	int FrameWidth = 0;
 	int FrameHeight = 0;
-	int Delay = 5;
+	float Delay = 300;
 	EnemyAnims animations = {};
 
 	// Attack

@@ -1,13 +1,12 @@
 #include <iostream>
 #include <SDL3/SDL.h>
 #include <math.h>
+#include "sarfl.h"
 #include "Tin_Coin.h"
 #include "GameHandler.h"
 #include "Tools.h"
 
-GameHandler gameGame;
-
-int gravity = 1;
+float gravity = 1.0f;
 float frictionC = 1.0f;
 
 void TinCoin::handleCoin(TinCoin* tinCoin) {
@@ -15,7 +14,7 @@ void TinCoin::handleCoin(TinCoin* tinCoin) {
 	if (!tinCoin->Grounded) {
 		SDL_FRect predictedDest = tinCoin->CoinDest;
 
-		std::pair<bool, int> CheckForY = gameGame.CheckForMiscPlatformYOverlap(predictedDest);
+		std::pair<bool, int> CheckForY = SARFL_globals::gameHandler.CheckForMiscPlatformYOverlap(predictedDest);
 		if (CheckForY.first && tinCoin->CoinY + tinCoin->CoinH >= CheckForY.second) {
 			VelocityY = 0;
 			if (CheckForY.second > 0) {
@@ -42,11 +41,11 @@ void TinCoin::handleCoin(TinCoin* tinCoin) {
 		IDTimer++;
 	}
 
-	auto [XOverlapped, XBarrier] = gameGame.CheckForMiscPlatformOverlapX(tinCoin->CoinDest, false, false);
+	auto [XOverlapped, XBarrier] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(tinCoin->CoinDest, false, false);
 	if (XOverlapped) {
 		VelocityX = 0;
 	}
-	VelocityX = lerp(VelocityX, 0, 0.4f);
+	VelocityX = SARFL_tools::lerp(VelocityX, 0, 0.4f);
 	tinCoin->CoinDest.x = tinCoin->CoinX;
 	tinCoin->CoinDest.y = tinCoin->CoinY;
 	tinCoin->CoinDest.h = tinCoin->CoinW;

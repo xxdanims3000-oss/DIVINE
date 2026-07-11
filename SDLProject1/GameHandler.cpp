@@ -16,6 +16,7 @@
 #include "Tin_Coin.h"
 #include "LevelDatas.h"
 #include "sarfl.h"
+#include "darkMatter.h"
 #pragma endregion
 
 #pragma region VARIABLES, STRUCTS, AND CONTAINERS
@@ -65,8 +66,6 @@ struct EnemyStruct {
 std::vector<EnemyStruct> enemies = {};
 std::string level = "";
 // Other Classes
-std::random_device rd;
-std::mt19937 gen(rd());
 TinCoin* coinInst[500];
 // Healths
 int OreHealths[180] = {};
@@ -339,6 +338,7 @@ void GameHandler::cleanValues() {
 	ScrollingLevelYMaxxed = false;
 	previousIndexEnemy = -1;
 	previousIndexDecor = -1;
+	PS.clearParticles();
 	for (size_t i = 0; i < enemies.size(); ) {
 		enemies[i].enemy->cleanup();
 		delete enemies[i].enemy;
@@ -363,18 +363,16 @@ void allocateTextureMemoryOnStart() {
 	#pragma endregion
 
 	#pragma region PLAYER
-	ARFL.allocateTextureMemory("JumpN", "assets/Normal_Jump_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("JumpF", "assets/Flipped_Jump_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("FallN", "assets/Normal_Fall_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("FallF", "assets/Flipped_Fall_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("WalkN", "assets/Normal_Movement_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("WalkF", "assets/Flipped_Movement_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AttackN", "assets/Normal_Attack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AttackF", "assets/Flipped_Attack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AirUpAttackN", "assets/Normal_AirUpAttack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("AirUpAttackF", "assets/Flipped_AirUpAttack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("GroundUpAttackN", "assets/Normal_GroundUpAttack_SS_MaskedWarrior.png");
-	ARFL.allocateTextureMemory("GroundUpAttackF", "assets/Flipped_GroundUpAttack_SS_MaskedWarrior.png");
+	ARFL.allocateTextureMemory("JumpN", "assets/Normal_Jump_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("JumpF", "assets/Flipped_Jump_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("FallN", "assets/Normal_Fall_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("FallF", "assets/Flipped_Fall_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("WalkN", "assets/Normal_Movement_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("WalkF", "assets/Flipped_Movement_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("AttackN", "assets/Normal_Attack_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("AttackF", "assets/Flipped_Attack_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("IdleN", "assets/Normal_Idle_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("IdleF", "assets/Flipped_Idle_SS_DIVINE.png");
 	ARFL.allocateTextureMemory("moneyTexture", "assets/TinCoin.png");
 	#pragma endregion
 
@@ -1170,7 +1168,7 @@ bool GameHandler::ChangeCameraOffsetFront(float deltaX) {
 			doneTransitioningX = true;
 			return false;
 		}
-		cameraXOffset += deltaX;
+		cameraXOffset += deltaX * delta_time;
 		return true;
 	}
 	else {
@@ -1185,7 +1183,7 @@ bool GameHandler::ChangeCameraOffsetBack(float deltaX) {
 			doneTransitioningX = true;
 			return false;
 		}
-		cameraXOffset -= deltaX;
+		cameraXOffset -= deltaX * delta_time;
 		return true;
 	}
 	else {
@@ -1212,7 +1210,7 @@ std::pair<bool, bool> GameHandler::ChangeCameraOffsetUp(float playerY, float del
 	if (screenY < screenTopThreshold) {
 		float maxOffset = (float)-LevelTop / 64;
 		if (cameraYOffset < maxOffset) {
-			cameraYOffset += 0.1f;
+			cameraYOffset += 6.0f * delta_time;
 			if (cameraYOffset > maxOffset) cameraYOffset = maxOffset;
 			LevelExitBottom -= cameraYOffset * 64;
 			return { true, true };
@@ -1222,7 +1220,7 @@ std::pair<bool, bool> GameHandler::ChangeCameraOffsetUp(float playerY, float del
 	// Scroll up (player moving down)
 	if (screenY > screenBottomThreshold) {
 		if (cameraYOffset > (float)-LevelBottom) {
-			cameraYOffset -= 0.1f;
+			cameraYOffset -= 6.0f * delta_time;
 			if (cameraYOffset < (float)(-LevelBottom + SCREENHEIGHT) / 64.0f) {
 				cameraYOffset = (float)(-LevelBottom + SCREENHEIGHT) / 64.0f;
 			}
@@ -1467,7 +1465,7 @@ void GameHandler::RelieveTextures(int money, int health, int path, int progress)
 #pragma endregion
 
 #pragma region ENTITY MANAGEMENT
-void GameHandler::GameUpdate() {
+void GameHandler::GameUpdate(darkMatter& darkmatter, Player& player) {
 	if (CanUpdate) {
 
 		playerGame = GameHandler::playergame;
@@ -1485,6 +1483,8 @@ void GameHandler::GameUpdate() {
 			levelLoading = false;
 		}
 		if (!levelLoading) {
+			darkmatter.updateAttack(player);
+			PS.UpdateParticlePositions();
 			for (size_t i = 0; i < enemies.size(); /* no ++i here */) {
 				if (!enemies[i].enemy) {
 					++i;
@@ -1559,7 +1559,7 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 			}
 
 			if (enemies[i].enemy->checkForHitCarrotSide(pDest, flipped, "Death Stalker")) {
-				if (!enemies[i].enemy->hurt && enemies[i].enemy->HurtCooldown == 0) {
+				if (!enemies[i].enemy->hurt && enemies[i].enemy->HurtCooldown <= 0) {
 					enemies[i].enemyHealth -= damage;
 					enemies[i].enemy->HurtCooldown = enemies[i].enemy->MaxHurtCooldown;
 					enemies[i].enemy->hurt = true;

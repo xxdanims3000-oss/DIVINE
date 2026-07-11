@@ -11,8 +11,6 @@
 #include "Player.h"
 #include "GameHandler.h"
 #include "sarfl.h"
-
-GameHandler GamehAndler;
 // X movement
 std::string XDirection;
 std::string barDirection;
@@ -27,7 +25,7 @@ void Enemy::SetUp(int EnemyID) {
 	if (EnemyID == 1) {
 		DoesKnockback = true;
 		followThreshold = 100.0f;
-		velocityX = 1;
+		velocityX = 60;
 		hasSpecialAttack = true;
 		damage = 10;
 		KVelX = 13;
@@ -72,7 +70,7 @@ void Enemy::SetUp(int EnemyID) {
 	else if (EnemyID == 2) {
 		DoesKnockback = false;
 		followThreshold = 150.0f;
-		velocityX = 3;
+		velocityX = 180;
 		hasSpecialAttack = false;
 		damage = 2;
 		animations.na.Dead = {
@@ -117,12 +115,16 @@ void Enemy::SetDead() {
 }
 
 void Enemy::StateMachine(const int Frames, const int Frame_Width, const int Frame_Heigth, SDL_Texture* Desired_Texture, const int Frame_Delay) {
+	if (Currentframe >= Frames) {
+		Currentframe = 0;
+		Frametimer = 0;
+	}
 	if (Alive == true) {
-		Delay = Frame_Delay;
+		Delay = Frame_Delay / 60.0f;
 		enemyCurrentLoadedSurface = Desired_Texture;
 		FrameWidth = Frame_Width;
 		FrameHeight = Frame_Heigth;
-		Frametimer++;
+		Frametimer += delta_time;
 		if (Frametimer >= Delay) {
 			Frametimer = 0;
 			if (isDead) {
@@ -181,16 +183,16 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 	HandleSM(EnemyID);
 	
 	if (HurtCooldown > 0) {
-		HurtCooldown--;
+		HurtCooldown -= delta_time;
 	}
 	else {
 		hurt = false;
 	}
 
 	if (DeadCooldown > 0) {
-		DeadCooldown--;
+		DeadCooldown -= delta_time;
 		isDead = true;
-		if (DeadCooldown == 0) {
+		if (DeadCooldown <= 0) {
 			Alive = false;
 		}
 	}
@@ -211,7 +213,7 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 
 	// Initialize destRect before using it
 
-	auto [XOverlapped, XBarrier] = GamehAndler.CheckForMiscPlatformOverlapX(enemyDest, false, flipped);
+	auto [XOverlapped, XBarrier] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(enemyDest, false, flipped);
 
 	float chaseX = carrotX;
 	float playerX = player.ImageX + xOffset * 64;
@@ -224,11 +226,11 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 
 	if (abs(dx) < followThreshold) {
 		if (dx < -1) {
-			step = -velocityX;
+			step = -velocityX * delta_time;
 			flipped = false;
 		}
 		else if (dx > 1) {
-			step = velocityX;
+			step = velocityX * delta_time;
 			flipped = true;
 		}
 	}
@@ -240,7 +242,7 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 	probe.x = carrotX + step;             // test next X
 	probe.y = carrotY;
 
-	auto [hit, barrierX] = GamehAndler.CheckForMiscPlatformOverlapX(probe, false, flipped);
+	auto [hit, barrierX] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(probe, false, flipped);
 	if (hit) {
 		barDirection = flipped ? "Right" : "Left";
 		step = 0;                         // block movement into the wall
@@ -250,10 +252,10 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 	if (!isDead) carrotX += step;
 	enemySrc = srcRect;
 
-	velocityY += Gravity;
-	carrotY += velocityY;
-	bool hasPlatformOverlap = GamehAndler.CheckForMiscPlatformYOverlap(enemyDest).first;
-	int GroundY = GamehAndler.CheckForMiscPlatformYOverlap(enemyDest).second;
+	velocityY += Gravity * delta_time;
+	carrotY += velocityY * delta_time;
+	bool hasPlatformOverlap = SARFL_globals::gameHandler.CheckForMiscPlatformYOverlap(enemyDest).first;
+	int GroundY = SARFL_globals::gameHandler.CheckForMiscPlatformYOverlap(enemyDest).second;
 	if (hasPlatformOverlap) {
 		if (GroundY > 0 && GroundY > carrotY) {
 			carrotY = GroundY - destRect.h + 15;

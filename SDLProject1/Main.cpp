@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <iostream>
 #include <string>
+#include <random>
 #include <SDL3_mixer/SDL_mixer.h>
 #include "HandleCarrot.h"
 #include "Player.h"
@@ -16,17 +17,15 @@
 
 Player player;
 Healthbar healthbar;
-GameHandler gameHandler;
 
 int main() {
-	Enemy carrot;
-
 	if (!SCore.init()) {
 		return 1;
 	}
 	_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
+	std::srand(time(NULL));
+	auto [money, health, path, progress] = SARFL_globals::gameHandler.GameStart(player);
 	healthbar.Setup(player.PlayerHealth, player.MaxHealth);
-	auto [money, health, path, progress] = gameHandler.GameStart(player);
 	player.handleInput(player, money, health, path, progress);
 	healthbar.Clean();
 	SCore.shutdown();

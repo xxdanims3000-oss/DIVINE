@@ -11,6 +11,10 @@
 #include <optional>
 #include <tuple>
 #include <variant>
+#include <functional>
+#include <random>
+// these are my includes, delete these!
+#include "GameHandler.h"
 
 // create all the necessary global variables
 constexpr int SCREENWIDTH = 640;
@@ -22,6 +26,11 @@ extern SDL_Surface* screenSurface;
 extern MIX_Mixer* mixer;
 extern SDL_Renderer* renderer;
 
+inline float delta_time;
+
+inline static std::random_device rd;
+inline static std::mt19937 gen(rd());
+
 #ifdef _DEBUG
 #define new new(_NORMAL_BLOCK, __FILE__, __LINE__)
 #endif
@@ -31,6 +40,18 @@ enum z_layers {
 	TOP,
 	MIDDLE,
 	BOTTOM
+};
+
+enum directions_enum {
+	UP,
+	DOWN,
+	LEFT,
+	RIGHT,
+	TOPLEFT,
+	TOPRIGHT,
+	BOTTOMLEFT,
+	BOTTOMRIGHT,
+	ALLAROUND
 };
 
 enum ui_types {
@@ -78,9 +99,13 @@ struct s_button {
 	SDL_FRect dest = {};
 	z_layers layer = MIDDLE;
 	int containerID = 0;
-	// either the text (as in text like you'd type into a google doc) can be shown on the button or an image
+	int personalID = 0;
+	// either text can be shown on the button or an image
 	SDL_Texture* t_text = nullptr;
 	s_image text_image = {};
+	std::function<void()> onClick;
+
+	bool press_state = false;
 };
 struct s_text {
 	SDL_FRect src = {};
@@ -90,6 +115,27 @@ struct s_text {
 	// because of TTF, text can be transformed into a texture, so this is really helpful!
 	SDL_Texture* t_text = nullptr;
 };
+
+namespace SARFL_tools {
+	inline bool pointInRect(float x, float y, const SDL_FRect& rect) {
+		return (x >= rect.x &&
+			x <= rect.x + rect.w &&
+			y >= rect.y &&
+			y <= rect.y + rect.h);
+	}
+	inline static float lerp(float a, float b, float t) {
+		return a + t * (b - a);
+	}
+	inline float generateRand(float min, float max) {
+		std::uniform_real_distribution<float> randomNum(min, max);
+		return randomNum(gen);
+	}
+}
+
+namespace SARFL_globals {
+	// delete my code, replace it with your own variables!
+	inline GameHandler gameHandler;
+}
 
 // a UI "engine" that can be used for UI elements
 class sarfl_uihandler {
@@ -102,9 +148,37 @@ public:
 
 	// functions for adding items to the UI handler
 	int addContainer(SDL_FRect src, SDL_FRect dest, std::vector<std::pair<SDL_FRect, ui_types>> positions, const std::string texture_id, ui_animations anim);
-	void addButton(s_button temp_struct, int container_id, int wanted_pos_id);
+	int addButton(s_button temp_struct, int container_id, int wanted_pos_id);
 
 	void addText(s_text temp_text, int container_id, int wanted_pos_id);
+
+	void handleButtonClick(float mouseX, float mouseY, int buttonId) {
+		s_button* target_button = nullptr;
+		for (s_button& button : buttons) {
+			if (button.personalID == buttonId && button.press_state != true) {
+				button.press_state = true;
+				target_button = &button;
+				break;
+			}
+		}
+		if (target_button) {
+			if (SARFL_tools::pointInRect(mouseX, mouseY, target_button->dest)) {
+				if (target_button->onClick) {
+					target_button->onClick();
+				}
+				else {
+					std::cout << "ERROR: BUTTON (ID " << target_button->personalID << ") DOES NOT HAVE AN ONCLICK FUNCTION ASSIGNED TO IT!\n";
+				}
+			}
+		}
+		return;
+	}
+
+	void resetButtonStates() {
+		for (s_button& button : buttons) {
+			button.press_state = false;
+		}
+	}
 
 	static sarfl_uihandler& Instance() {
 		static sarfl_uihandler instance;
@@ -243,9 +317,48 @@ public:
 	void close();
 };
 
+class sarfl_particlesys {
+	private:
+		struct particle_struct {
+			SDL_FRect dest = {};
+			SDL_FRect src = {};
+			SDL_Texture* texture = nullptr;
+			float lifetime = 0.0f;
+			float lifetimer = 0.0f;
+			float pos_spread_x = 0.0f;
+			float pos_spread_y = 0.0f;
+			float shape_spread_w = 0.0f;
+			float shape_spread_h = 0.0f;
+			SDL_FRect destination = {};
+			bool changeShape = false;
+			bool changePosition = false;
+			directions_enum pos_direction = ALLAROUND;
+			SDL_Color color = {};
+			float speed = 0.0f;
+		};
+	public:
+		struct s_particle_base {
+			int density = 0;
+			particle_struct base = {};
+			int minimum = 0;
+		};
+		std::vector<particle_struct> particles = {};
+		void addParticles(s_particle_base ParticleBase);
+		void UpdateParticlePositions();
+		void clearParticles() {
+			particles.clear();
+		}
+		static sarfl_particlesys& Instance() {
+			static sarfl_particlesys instance;
+			return instance;
+		}
+};
+
 // make the singletons
 inline sarfl_arfl& ARFL = sarfl_arfl::Instance();
 inline sarfl_SoundHandler& SH = sarfl_SoundHandler::Instance();
+inline sarfl_particlesys& PS = sarfl_particlesys::Instance();
+
 // for input
 inline 	SDL_Event e;
 
@@ -279,13 +392,22 @@ public:
 		return false;
 	}
 
+	bool pointInRect(float x, float y, const SDL_FRect& rect) {
+		return (x >= rect.x &&
+			x <= rect.x + rect.w &&
+			y >= rect.y &&
+			y <= rect.y + rect.h);
+	}
+
 	// get if the mouse down, and, if needed, grab its position
 	std::tuple<bool, std::optional<float>, std::optional<float>> mouseDown(bool needCoords) {
 		if (needCoords) {
 			float x = 0.0f;
 			float y = 0.0f;
 			bool mouse_down = SDL_GetMouseState(&x, &y);
-			return std::make_tuple(mouse_down, x, y);
+			float screenX, screenY = 0.0f;
+			SDL_RenderCoordinatesFromWindow(renderer, x, y, &screenX, &screenY);
+			return std::make_tuple(mouse_down, screenX, screenY);
 		}
 		bool mouse_down = SDL_GetMouseState(nullptr, nullptr);
 		return std::make_tuple(mouse_down, std::nullopt, std::nullopt);

@@ -3,6 +3,8 @@
 #include <map>
 #include <vector>
 #include <algorithm>
+#include <functional>
+#include <random>
 #include "sarfl.h"
 
 SDL_Window* window = nullptr;
@@ -19,21 +21,47 @@ void sarfl_arfl::renderAll() {
 	sortVectorByZIndex(texturesToLoad);
 	sortVectorByZIndex(frectsToLoad);
 	sortVectorByZIndex(containersToLoad);
+	bool FRectsLoaded = false;
 	for (std::pair<textureStruct, z_layers>& texture : texturesToLoad) {
-		SDL_FRect* src = (texture.first.src.w == 0 && texture.first.src.h == 0) ? nullptr : &texture.first.src;
-		SDL_FRect* dest = (texture.first.dest.w == 0 && texture.first.dest.h == 0) ? nullptr : &texture.first.dest;
-		if (texture.first.flipped) {
-			SDL_RenderTextureRotated(renderer, texture.first.text, src, dest, 0, NULL, SDL_FLIP_HORIZONTAL);
+		if (texture.second != BOTTOM) {
+			SDL_FRect* src = (texture.first.src.w == 0 && texture.first.src.h == 0) ? nullptr : &texture.first.src;
+			SDL_FRect* dest = (texture.first.dest.w == 0 && texture.first.dest.h == 0) ? nullptr : &texture.first.dest;
+			if (texture.first.flipped) {
+				SDL_RenderTextureRotated(renderer, texture.first.text, src, dest, 0, NULL, SDL_FLIP_HORIZONTAL);
+			}
+			else {
+				SDL_RenderTexture(renderer, texture.first.text, src, dest);
+			}
 		}
 		else {
-			SDL_RenderTexture(renderer, texture.first.text, src, dest);
+			SDL_FRect* src = (texture.first.src.w == 0 && texture.first.src.h == 0) ? nullptr : &texture.first.src;
+			SDL_FRect* dest = (texture.first.dest.w == 0 && texture.first.dest.h == 0) ? nullptr : &texture.first.dest;
+			if (texture.first.flipped) {
+				SDL_RenderTextureRotated(renderer, texture.first.text, src, dest, 0, NULL, SDL_FLIP_HORIZONTAL);
+			}
+			else {
+				SDL_RenderTexture(renderer, texture.first.text, src, dest);
+			}
+			if (!FRectsLoaded) {
+				for (std::pair<frectStruct, z_layers>& frect : frectsToLoad) {
+					if (frect.second != TOP) {
+						SDL_FRect* dest = &frect.first.dest;
+						SDL_Color color = frect.first.color;
+						SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+						SDL_RenderFillRect(renderer, dest);
+					}
+				}
+				FRectsLoaded = true;
+			}
 		}
 	}
 	for (std::pair<frectStruct, z_layers>& frect : frectsToLoad) {
-		SDL_FRect* dest = &frect.first.dest;
-		SDL_Color color = frect.first.color;
-		SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
-		SDL_RenderFillRect(renderer, dest);
+		if (frect.second == TOP) {
+			SDL_FRect* dest = &frect.first.dest;
+			SDL_Color color = frect.first.color;
+			SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, color.a);
+			SDL_RenderFillRect(renderer, dest);
+		}
 	}
 	for (std::pair<s_container*, z_layers>& container : containersToLoad) {
 		SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -49,12 +77,20 @@ void sarfl_arfl::renderAll() {
 				c_display_dest.w *= container.first->size_multiplier;
 				c_display_dest.h *= container.first->size_multiplier;
 			}
+			c_display_dest.x = container.first->dest.x + (container.first->dest.w - c_display_dest.w) / 2.0f;
+			c_display_dest.y = container.first->dest.y + (container.first->dest.h - c_display_dest.h) / 2.0f;
+		}
+		else if (container.first->anim == NONE) {
+			if (container.first->state == OPENING) {
+				container.first->size_multiplier = 1.0f;
+			}
+			else if (container.first->state == CLOSING) {
+				container.first->size_multiplier = 0.0f;
+			}
 		}
 		const SDL_FRect* c_src = (container.first->src.w == 0.0f && container.first->src.h == 0.0f)
 			? nullptr
 			: &container.first->src;
-		c_display_dest.x = container.first->dest.x + (container.first->dest.w - c_display_dest.w) / 2.0f;
-		c_display_dest.y = container.first->dest.y + (container.first->dest.h - c_display_dest.h) / 2.0f;
 		SDL_RenderTexture(renderer, container.first->texture, c_src, &c_display_dest);
 		for (const s_text& textblock : UIH.texts) {
 			if (textblock.containerID == container.first->id && textblock.t_text != nullptr) {
@@ -62,52 +98,41 @@ void sarfl_arfl::renderAll() {
 										? NULL
 										: &textblock.src;
 				SDL_FRect t_display_dest = textblock.dest;
+				t_display_dest.w *= container.first->size_multiplier;
+				t_display_dest.h *= container.first->size_multiplier;
 				if (container.first->anim == EASE) {
-					if (container.first->state == OPENING) {
-						t_display_dest.w *= container.first->size_multiplier;
-						t_display_dest.h *= container.first->size_multiplier;
-					}
-					else if (container.first->state == CLOSING) {
-						t_display_dest.w *= container.first->size_multiplier;
-						t_display_dest.h *= container.first->size_multiplier;
-					}
+					float localX = textblock.dest.x - container.first->dest.x;
+					float localY = textblock.dest.y - container.first->dest.y;
+					t_display_dest.x = c_display_dest.x + (localX * container.first->size_multiplier);
+					t_display_dest.y = c_display_dest.y + (localY * container.first->size_multiplier);
 				}
-				float localX = textblock.dest.x - container.first->dest.x;
-				float localY = textblock.dest.y - container.first->dest.y;
-				t_display_dest.x = c_display_dest.x + (localX * container.first->size_multiplier);
-				t_display_dest.y = c_display_dest.y + (localY * container.first->size_multiplier);
 				SDL_RenderTexture(renderer, textblock.t_text, t_src, &t_display_dest);
 			}
 		}
 		for (s_button& button : UIH.buttons) {
 			if (button.containerID == container.first->id) {
+				const SDL_FRect* b_src = (button.src.w == 0.0f && button.src.h == 0.0f)
+					? NULL
+					: &button.src;
 				SDL_FRect b_display_dest = button.dest;
+				b_display_dest.w *= container.first->size_multiplier;
+				b_display_dest.h *= container.first->size_multiplier;
 				if (container.first->anim == EASE) {
-					if (container.first->state == OPENING) {
-						b_display_dest.w *= container.first->size_multiplier;
-						b_display_dest.h *= container.first->size_multiplier;
-					}
-					else if (container.first->state == CLOSING) {
-						b_display_dest.w *= container.first->size_multiplier;
-						b_display_dest.h *= container.first->size_multiplier;
-					}
+					float localX = button.dest.x - container.first->dest.x;
+					float localY = button.dest.y - container.first->dest.y;
+					b_display_dest.x = c_display_dest.x + (localX * container.first->size_multiplier);
+					b_display_dest.y = c_display_dest.y + (localY * container.first->size_multiplier);
 				}
-				float localX = button.dest.x - container.first->dest.x;
-				float localY = button.dest.y - container.first->dest.y;
-				b_display_dest.x = c_display_dest.x + (localX * container.first->size_multiplier);
-				b_display_dest.y = c_display_dest.y + (localY * container.first->size_multiplier);
-				SDL_RenderTexture(renderer, button.t_text, &button.src, &b_display_dest);
+				SDL_RenderTexture(renderer, button.t_text, b_src, &b_display_dest);
 			}
 		}
-		if (container.first->anim == EASE) {
-			if (container.first->size_multiplier >= 1.0f) {
-				container.first->size_multiplier = 1.0f;
-				container.first->state = OPENED;
-			}
-			if (container.first->size_multiplier <= 0.0f) {
-				container.first->size_multiplier = 0.0f;
-				container.first->state = CLOSED;
-			}
+		if (container.first->size_multiplier >= 1.0f) {
+			container.first->size_multiplier = 1.0f;
+			container.first->state = OPENED;
+		}
+		if (container.first->size_multiplier <= 0.0f) {
+			container.first->size_multiplier = 0.0f;
+			container.first->state = CLOSED;
 		}
 	}
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
@@ -161,16 +186,10 @@ int sarfl_uihandler::addContainer(SDL_FRect src, SDL_FRect dest, std::vector<std
 	new_container.dest = dest;
 	new_container.src = src;
 	new_container.texture = ARFL.findTextureMemory(texture_id);
-	int last_id = -1;
-	for (auto& container : containers) {
-		// find the last ID
-		last_id++;
-	}
-	// set new ID to the next available ID
-	new_container.id = last_id + 1;
+	new_container.id = containers.size();
 	new_container.anim = anim;
 	new_container.size_multiplier = 0.0f;
-	last_id = 0;
+	int last_id = 0;
 	for (auto& position : positions) {
 		// find the next idea for a position ID and add the new position
 		new_container.available_positions.insert({ last_id, position });
@@ -181,7 +200,7 @@ int sarfl_uihandler::addContainer(SDL_FRect src, SDL_FRect dest, std::vector<std
 	return new_container.id;
 }
 
-void sarfl_uihandler::addButton(s_button temp_struct, int container_id, int wanted_pos_id) {
+int sarfl_uihandler::addButton(s_button temp_struct, int container_id, int wanted_pos_id) {
 	// create a new button instance so we can change values for a more accurate button design for the buttons vector
 	s_button new_button = temp_struct;
 	// get a container instance so we can get the necessary information for the button
@@ -195,34 +214,35 @@ void sarfl_uihandler::addButton(s_button temp_struct, int container_id, int want
 		}
 	}
 	// this checks if the container wasn't found
-	if (wanted_cont.src.h == 0) {
-		return;
+	if (wanted_cont.dest.h == 0) {
+		std::cout << "ERROR: CONTAINER DOES NOT EXIST!\n";
+		return -1;
 	}
 	// create a new dest FRect so the button can be in the correct position on render
 	SDL_FRect new_dest = new_button.dest;
 	// !IMPORTANT! make sure the container actually has a valid position!
 	if (wanted_cont.available_positions.find(wanted_pos_id) != wanted_cont.available_positions.end()) {
 		// make sure the position does support buttons
-		if (wanted_cont.available_positions[wanted_pos_id].second != BUTTON) return;
+		if (wanted_cont.available_positions[wanted_pos_id].second != BUTTON) {
+			std::cout << "ERROR: POSITION IS NOT CORRECT!";
+			return -1;
+		}
 		// set x and y values to the position's x and y values.
 		SDL_FRect pos = wanted_cont.available_positions[wanted_pos_id].first;
 		new_dest.x = pos.x;
 		new_dest.y = pos.y;
-		// clamp width and height to the position's width and height
-		if (new_dest.h > pos.h) {
-			new_dest.h = pos.h;
-		}
-		if (new_dest.w > pos.w) {
-			new_dest.w = pos.w;
-		}
+		new_dest.w = pos.w;
+		new_dest.h = pos.h;
+
+		new_button.personalID = buttons.size();
 	}
 	else {
 		// we cannot make a button if it does not have a position
-		return;
+		return -1;
 	}
 	new_button.dest = new_dest;
 	buttons.push_back(new_button);
-	return;
+	return new_button.personalID;
 }
 
 void sarfl_uihandler::addText(s_text temp_text, int container_id, int wanted_pos_id) {
@@ -311,9 +331,109 @@ void sarfl_SoundHandler::close() {
 }
 #pragma endregion
 
+#pragma region PARTICLE SYSTEM
+void sarfl_particlesys::UpdateParticlePositions() {
+	for (size_t i = 0; i < particles.size();) {
+		particle_struct* particle = &particles[i];
+		particle->lifetimer += 6.0 * delta_time;
+		if (particle->destination.h == 0) {
+			if (particle->changePosition) {
+				switch (particle->pos_direction) {
+					case UP:
+						particle->destination.y = particle->dest.y - SARFL_tools::generateRand(0.0f, particle->pos_spread_y);
+						particle->destination.x = particle->dest.x + SARFL_tools::generateRand(-particle->pos_spread_x, particle->pos_spread_x);
+						break;
+					case DOWN:
+						particle->destination.y = particle->dest.y + SARFL_tools::generateRand(0.0f, particle->pos_spread_y);
+						particle->destination.x = particle->dest.x + SARFL_tools::generateRand(-particle->pos_spread_x, particle->pos_spread_x);
+						break;
+					case LEFT:
+						particle->destination.x = particle->dest.x - SARFL_tools::generateRand(0.0f, particle->pos_spread_x);
+						particle->destination.y = particle->dest.y + SARFL_tools::generateRand(-particle->pos_spread_y, particle->pos_spread_y);
+						break;
+					case RIGHT:
+						particle->destination.x = particle->dest.x + SARFL_tools::generateRand(0.0f, particle->pos_spread_x);
+						particle->destination.y = particle->dest.y + SARFL_tools::generateRand(-particle->pos_spread_y, particle->pos_spread_y);
+						break;
+					case TOPLEFT:
+						particle->destination.x = particle->dest.x - SARFL_tools::generateRand(0.0f, particle->pos_spread_x);
+						particle->destination.y = particle->dest.y - SARFL_tools::generateRand(0.0f, particle->pos_spread_y);
+						break;
+					case TOPRIGHT:
+						particle->destination.x = particle->dest.x + SARFL_tools::generateRand(0.0f, particle->pos_spread_x);
+						particle->destination.y = particle->dest.y - SARFL_tools::generateRand(0.0f, particle->pos_spread_y);
+						break;
+					case BOTTOMLEFT:
+						particle->destination.x = particle->dest.x - SARFL_tools::generateRand(0.0f, particle->pos_spread_x);
+						particle->destination.y = particle->dest.y + SARFL_tools::generateRand(0.0f, particle->pos_spread_y);
+						break;
+					case BOTTOMRIGHT:
+						particle->destination.x = particle->dest.x + SARFL_tools::generateRand(0.0f, particle->pos_spread_x);
+						particle->destination.y = particle->dest.y + SARFL_tools::generateRand(0.0f, particle->pos_spread_y);
+						break;
+					case ALLAROUND:
+						particle->destination.x = particle->dest.x + SARFL_tools::generateRand(-particle->pos_spread_x, particle->pos_spread_x);
+						particle->destination.y = particle->dest.y + SARFL_tools::generateRand(-particle->pos_spread_y, particle->pos_spread_y);
+						break;
+				}
+			}
+			if (particle->changeShape) {
+				particle->destination.h = particle->dest.h + SARFL_tools::generateRand(-particle->shape_spread_h, particle->shape_spread_h);
+				particle->destination.w = particle->dest.w + SARFL_tools::generateRand(-particle->shape_spread_w, particle->shape_spread_w);
+			}
+		}
+		float delta_speed = particle->speed * delta_time * 60;
+		if (particle->dest.x > particle->destination.x) {
+			particle->dest.x -= delta_speed;
+		}
+		if (particle->dest.x < particle->destination.x) {
+			particle->dest.x += delta_speed;
+		}
+		if (particle->dest.y > particle->destination.y) {
+			particle->dest.y -= delta_speed;
+		}
+		if (particle->dest.y < particle->destination.y) {
+			particle->dest.y += delta_speed;
+		}
+		if (particle->dest.h > particle->destination.h) {
+			particle->dest.h -= delta_speed;
+		}
+		if (particle->dest.h < particle->destination.h) {
+			particle->dest.h += delta_speed;
+		}
+		if (particle->dest.w > particle->destination.w) {
+			particle->dest.w -= delta_speed;
+		}
+		if (particle->dest.w < particle->destination.w) {
+			particle->dest.w += delta_speed;
+		}
+		if (particle->texture == nullptr) {
+			ARFL.addFRectToRenderList(particle->dest, particle->color, BOTTOM);
+		}
+		else {
+			ARFL.addTextureToRenderList({ particle->texture, particle->dest, particle->src, false }, BOTTOM);
+		}
+		if (particle->lifetimer >= particle->lifetime) {
+			particles.erase(particles.begin() + i);
+		}
+		else {
+			++i;
+		}
+	}
+	return;
+}
+void sarfl_particlesys::addParticles(s_particle_base ParticleBlueprint) {
+	int spawnNumber = SARFL_tools::generateRand(ParticleBlueprint.minimum, ParticleBlueprint.density);
+	for (int i = 0; i < spawnNumber; i++) {
+		particles.push_back(ParticleBlueprint.base);
+	}
+}
+#pragma endregion
+
 #pragma region CORE
 
 bool sarfl_core::init() {
+	SDL_SetHint(SDL_HINT_WINDOWS_USE_D3D9EX, "1");
 	// Comment out any libraries you don't have
 	if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMEPAD) < 0) {
 		SDL_Log("ERROR! AN ISSUE WITH INITIALIZATION HAS OCCURED!");
@@ -344,11 +464,11 @@ bool sarfl_core::init() {
 	int drawW, drawH;
 	SDL_GetRenderOutputSize(renderer, &drawW, &drawH);
 	SDL_Log("Renderer output size: %d x %d", drawW, drawH);
-
-	SH.setup();
+	SDL_SetRenderVSync(renderer, 1);
 	SDL_SetWindowFullscreen(window, true);
 	SDL_SetRenderLogicalPresentation(renderer, drawW, drawH, SDL_LOGICAL_PRESENTATION_LETTERBOX);
 	mixer = MIX_CreateMixerDevice(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, NULL);
+	SH.setup();
 	return true;
 }
 #pragma endregion
