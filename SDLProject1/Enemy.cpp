@@ -161,13 +161,13 @@ void Enemy::HandleSM(int EnemyID) {
 			this->StateMachine(animations.na.Dead.frames, animations.na.Dead.frame_width, animations.na.Dead.frame_height, animations.na.Dead.animation_fp, animations.na.Dead.frame_delay);
 		}
 	}
+	else if (hurt) {
+		this->StateMachine(animations.na.Hurt.frames, animations.na.Hurt.frame_width, animations.na.Hurt.frame_height, animations.na.Hurt.animation_fp, animations.na.Hurt.frame_delay);
+	}
 	else if (CarrotAttacking) {
 		this->StateMachine(animations.sa.Attack.frames, animations.sa.Attack.frame_width, animations.sa.Attack.frame_height, animations.sa.Attack.animation_fp, animations.sa.Attack.frame_delay);
 	}
-	else if (this->hurt) {
-		this->StateMachine(animations.na.Hurt.frames, animations.na.Hurt.frame_width, animations.na.Hurt.frame_height, animations.na.Hurt.animation_fp, animations.na.Hurt.frame_delay);
-	}
-	else if (this->specialAttacking && hasSpecialAttack) {
+	else if (specialAttacking && hasSpecialAttack) {
 		this->StateMachine(animations.sa.specialAttacks[0].animation.frames, animations.sa.specialAttacks[0].animation.frame_width, animations.sa.specialAttacks[0].animation.frame_height, animations.sa.specialAttacks[0].animation.animation_fp, animations.sa.specialAttacks[0].animation.frame_delay);
 	}
 	else {
@@ -190,6 +190,10 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 	}
 
 	if (DeadCooldown > 0) {
+		if (!isDead) {
+			Frametimer = 0.0f;
+			Currentframe = 0;
+		}
 		DeadCooldown -= delta_time;
 		isDead = true;
 		if (DeadCooldown <= 0) {

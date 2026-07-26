@@ -1,3 +1,6 @@
+#pragma warning(disable : 4244)
+#pragma warning(disable : 4305)
+
 #pragma region INCLUDE HEADERS
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
@@ -8,6 +11,7 @@
 #include <iostream>
 #include <cstddef>
 #include <string>
+#include <cstring>
 #include <SDL3_ttf/SDL_ttf.h>
 #include "PPaths.h"
 #include "Player.h"
@@ -16,6 +20,7 @@
 #include "GameHandler.h"
 #include "sarfl.h"
 #include "darkMatter.h"
+#include "Item.h"
 #pragma endregion
 
 #pragma region VARIABLES & CONTAINERS
@@ -47,6 +52,11 @@ bool step_particles_emitted = false;
 bool can_update_y = true;
 const int screenTopThreshold = 100;
 
+// inventory
+std::vector<std::tuple<int, s_item, int, int>> inv_buttons = {};
+std::vector<std::tuple<int, int>> inv_quants = {};
+int maxItems = 64;
+
 // Health
 int Alive = true;
 int healthToNegate = 0;
@@ -77,6 +87,7 @@ bool alreadyAirAttacked = false;
 float damage = 1.0f;
 // Misc
 int Money = 0;
+TTF_Font* font;
 #pragma endregion
 
 #pragma region MISC FUNCTIONS
@@ -97,13 +108,58 @@ void Player::takeDamage(int damage) {
 }
 
 void inventoryButtonClicked() {
-	std::cout << "Sorry, nothing here yet!\n";
+	for (auto& inv_button : inv_buttons) {
+		s_button* button = UIH.getButton(std::get<0>(inv_button));
+		if (button->press_state) {
+			if (ARFL.getTextureName(std::get<1>(inv_button).sprite) == "NULL") {
+				std::cout << "You do not have any item in this slot. Go adventure and maybe something will be here!\n";
+			}
+			else {
+				std::cout << "You have: " << std::get<2>(inv_button) << " " << ARFL.getTextureName(std::get<1>(inv_button).sprite) << "(s)!\n";
+			}
+			break;
+		}
+	}
 	return;
 }
 
 void Player::attackFinished() {
 	Attacking = false;
 	can_update_y = true;
+}
+
+void Player::addItemToInventory(s_item item) {
+	int i = 0;
+	for (auto& inv_button : inv_buttons) {
+		if (std::get<1>(inv_button).sprite == item.sprite && std::get<2>(inv_button) < maxItems) {
+			std::get<2>(inv_button)++;
+			s_text* text = UIH.getText(std::get<3>(inv_button));
+			std::get<1>(inv_quants[i]) += 1;
+			std::string itemQuantS = std::to_string(std::get<1>(inv_quants[i]));
+			const char* itemQuantC = itemQuantS.c_str();
+			SDL_Surface* quantSurf = TTF_RenderText_Blended(font, itemQuantC, strlen(itemQuantC), { 255, 255, 255 });
+			ARFL.replaceTextureMemory("Inventory quantity string " + text->personalID, "", SDL_CreateTextureFromSurface(renderer, quantSurf));
+			SDL_DestroySurface(quantSurf);
+			text->t_text = ARFL.findTextureMemory("Inventory quantity string " + text->personalID);
+			break;
+		} else if (std::get<1>(inv_button).sprite == nullptr) {
+			std::get<1>(inv_button) = item;
+			std::get<2>(inv_button)++;
+			s_button* button = UIH.getButton(std::get<0>(inv_button));
+			s_text* text = UIH.getText(std::get<3>(inv_button));
+			std::get<1>(inv_quants[i]) += 1;
+			std::string itemQuantS = std::to_string(std::get<1>(inv_quants[i]));
+			const char* itemQuantC = itemQuantS.c_str();
+			SDL_Surface* quantSurf = TTF_RenderText_Blended(font, itemQuantC, strlen(itemQuantC), { 255, 255, 255 });
+			ARFL.allocateTextureMemory("Inventory slot string " + button->personalID, "", item.sprite);
+			ARFL.allocateTextureMemory("Inventory quantity string " + text->personalID, "", SDL_CreateTextureFromSurface(renderer, quantSurf));
+			SDL_DestroySurface(quantSurf);
+			button->t_text = ARFL.findTextureMemory("Inventory slot string " + button->personalID);
+			text->t_text = ARFL.findTextureMemory("Inventory quantity string " + text->personalID);
+			break;
+		}
+		i++;
+	}
 }
 #pragma endregion
 
@@ -113,7 +169,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 		Player::quit = false;
 		Player::Attacking = false;
 		PlayerHealth = health;
-		SDL_FRect destRect;
+		SDL_FRect destRect = {};
 
 		pPaths.setPath(path, progress, *this);
 		path = pPaths.getPath();
@@ -129,12 +185,12 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 
 		Money = money;
 
-		SDL_FRect inventoryFRect;
+		SDL_FRect inventoryFRect = {};
 		inventoryFRect.x = SCREENWIDTH / 12;
 		inventoryFRect.y = SCREENWIDTH / 12;
 		inventoryFRect.w = SCREENWIDTH - 100;
 		inventoryFRect.h = SCREENHEIGHT - 100;
-		int inventory_container_id = UIH.addContainer({ 0 }, inventoryFRect, { {{100, 100, 50, 50}, TEXT}, {{150, 100, 50, 50}, BUTTON } }, "SecondaryHB", EASE);
+		int inventory_container_id = UIH.addContainer({ 0 }, inventoryFRect, { {{100, 100, 50, 50}, BUTTON}, {{175, 100, 50, 50}, BUTTON }, {{125, 140, 25, 25 }, TEXT}, {{200, 140, 25, 25 }, TEXT} }, "SecondaryHB", EASE, true);
 
 		bool inventoryToggled = false;
 		bool inv_button_state = false;
@@ -144,21 +200,26 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 		SDL_Texture* currentLoadedSurface = nullptr;
 		currentLoadedSurface = ARFL.findTextureMemory("IdleN");
 
-		SDL_Rect fillRect;
+		SDL_Rect fillRect = {};
 		fillRect.x = 0;
 		fillRect.y = 0;
 		fillRect.w = SCREENWIDTH;
 		fillRect.h = SCREENHEIGHT;
 		// Surface -> Texture
-		TTF_Font* font = TTF_OpenFont("Assets/Fonts/Monas-BLBW8.ttf", 24);
+		font = TTF_OpenFont("Assets/Fonts/Monas-BLBW8.ttf", 24);
 		if (!font) {
 			std::cout << "ERROR LOADING FONT!";
 			return;
 		}
 		SDL_Color color = { 255, 255, 255 };
-		ARFL.allocateTextureMemory("Testing test string", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Testing!", strlen("Testing!"), color)));
-		UIH.addText({ {0}, {0}, MIDDLE, 0, ARFL.findTextureMemory("Testing test string") }, inventory_container_id, 0);
-		int inv_button_one = UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Testing test string"), {}, inventoryButtonClicked}, inventory_container_id, 1);
+		ARFL.allocateTextureMemory("None inventory string", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "No item", strlen("No item"), color)));
+		ARFL.allocateTextureMemory("Zero inventory quantity", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "0", strlen("0"), color)));
+		inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255} }, inventory_container_id, 0), {}, 0, 0 });
+		inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255} }, inventory_container_id, 1), {}, 0, 0 });
+		inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}}, inventory_container_id, 2), 0 });
+		inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}}, inventory_container_id, 3), 0 });
+		std::get<3>(inv_buttons[0]) = std::get<0>(inv_quants[0]);
+		std::get<3>(inv_buttons[1]) = std::get<0>(inv_quants[1]);
 		SDL_Surface* moneySurf = nullptr;
 
 		SDL_Gamepad* gamepad = nullptr;
@@ -216,6 +277,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 						}
 						if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
 							UIH.resetButtonStates();
+							itemHandler.MouseLifted();
 						}
 					}
 
@@ -288,13 +350,19 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 							}
 						}
 
-						auto[is_mouse_down, MouseX, MouseY] = SCore.mouseDown(true);
+						auto[leftClick, rightClick, MouseX, MouseY] = SCore.mouseDown(true);
 
-						if (is_mouse_down && inventoryToggled) {
-							UIH.handleButtonClick(MouseX.value(), MouseY.value(), inv_button_one);
+						if (leftClick && inventoryToggled) {
+							for (auto& inv_button : inv_buttons)
+							UIH.handleButtonClick(MouseX.value(), MouseY.value(), std::get<0>(inv_button));
+						}
+						if (leftClick && !inventoryToggled) {
+							itemHandler.HandleClick(MouseX.value(), MouseY.value());
 						}
 
-						if (is_mouse_down && !Attacking && !inventoryToggled && !alreadyAirAttacked && attackCooldown <= 0) {
+						itemHandler.handleHover(MouseX.value(), MouseY.value());
+
+						if (rightClick && !Attacking && !inventoryToggled && !alreadyAirAttacked && attackCooldown <= 0) {
 							CanMove = false;
 							CanJump = false;
 							CurrentFrame = 0;
@@ -561,7 +629,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 							}
 						}
 					}
-					SDL_FRect srcRect;
+					SDL_FRect srcRect = {};
 					srcRect.x = CurrentFrame * FRAME_WIDTH;
 					srcRect.y = 0;
 					srcRect.w = FRAME_WIDTH;
@@ -569,7 +637,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 			#pragma endregion
 
 			#pragma region LEVEL INTERACTION
-					SDL_FRect DetectionBox;
+					SDL_FRect DetectionBox = {};
 					DetectionBox.x = destRect.x;
 					DetectionBox.y = destRect.y;
 					DetectionBox.w = 100;
@@ -631,8 +699,8 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 					else {
 						tempRect.x += destRect.w / 2 - 40;
 					}
-					bool XOverlapped;
-					int XBarrier;
+					bool XOverlapped = false;
+					int XBarrier = 0;
 
 					if (flipped) {
 						XOverlapped = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlapX(tempRect, true).first;
@@ -789,7 +857,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 			#pragma endregion
 
 			#pragma region RENDERING
-					SDL_FRect SecondarySrc;
+					SDL_FRect SecondarySrc = {};
 					SecondarySrc.y = 47;
 					SecondarySrc.x = 47;
 					SecondarySrc.w = 206;
@@ -802,7 +870,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 					SDL_DestroySurface(moneySurf);
 					moneySurf = nullptr;
 
-					SDL_FRect TextRect;
+					SDL_FRect TextRect = {};
 					TextRect.y = 110;
 					TextRect.x = 80;
 					float textW, textH;
@@ -812,7 +880,7 @@ void Player::handleInput(Player &player, int money, int health, int path, int pr
 					TextRect.w = textW;
 					TextRect.h = textH;
 
-					SDL_FRect CIRect;
+					SDL_FRect CIRect = {};
 					CIRect.y = 110;
 					CIRect.x = 50;
 					CIRect.w = 25;

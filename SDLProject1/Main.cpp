@@ -1,4 +1,5 @@
 #define _CRTDBG_MAP_ALLOC
+#pragma warning(disable : 4244)
 #include <crtdbg.h>
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>

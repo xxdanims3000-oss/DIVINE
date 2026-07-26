@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string>
 #include "HandleCarrot.h"
+#include "Item.h"
 
 class Player {
 public:
@@ -34,5 +35,6 @@ public:
 		attackMultiplier += deltaAtk;
 		healthMultiplier += deltaHp;
 	}
+	void addItemToInventory(s_item item);
 };
 #endif

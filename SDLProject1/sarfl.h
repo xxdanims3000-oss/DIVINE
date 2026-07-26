@@ -3,8 +3,10 @@
 #include <SDL3/SDL.h>
 #include <SDL3_ttf/SDL_ttf.h>
 #include <SDL3_mixer/SDL_mixer.h>
+#include <SDL3/SDL_mouse.h>
 #include <vector>
 #include <string>
+#include <cstring>
 #include <iostream>
 #include <algorithm>
 #include <unordered_map>
@@ -13,8 +15,9 @@
 #include <variant>
 #include <functional>
 #include <random>
-// these are my includes, delete these!
-#include "GameHandler.h"
+#include <map>
+// forward-declare GameHandler to avoid circular include with GameHandler.h / Item.h
+class GameHandler;
 
 // create all the necessary global variables
 constexpr int SCREENWIDTH = 640;
@@ -38,6 +41,7 @@ inline static std::mt19937 gen(rd());
 // this will be needed later. This will be used to sort the rendering elements.
 enum z_layers {
 	TOP,
+	MIDDLETOP,
 	MIDDLE,
 	BOTTOM
 };
@@ -83,6 +87,7 @@ struct s_container {
 	ui_state state = CLOSED;
 	z_layers layer = BOTTOM;
 	int id = 0;
+	bool renderContainer = {};
 	// an unordered map for places the UI elements inside the container should go. Unordered so it's performance efficient to grab the position
 	std::unordered_map<int, std::pair<SDL_FRect, ui_types>> available_positions = {};
 };
@@ -104,6 +109,8 @@ struct s_button {
 	SDL_Texture* t_text = nullptr;
 	s_image text_image = {};
 	std::function<void()> onClick;
+	bool showBackground = false;
+	SDL_Color backgroundColor = {};
 
 	bool press_state = false;
 };
@@ -112,8 +119,11 @@ struct s_text {
 	SDL_FRect dest = {};
 	z_layers layer = MIDDLE;
 	int containerID = 0;
+	int personalID = 0;
 	// because of TTF, text can be transformed into a texture, so this is really helpful!
 	SDL_Texture* t_text = nullptr;
+	bool showBackground = false;
+	SDL_Color backgroundColor = {};
 };
 
 namespace SARFL_tools {
@@ -134,7 +144,8 @@ namespace SARFL_tools {
 
 namespace SARFL_globals {
 	// delete my code, replace it with your own variables!
-	inline GameHandler gameHandler;
+	// declare gameHandler as extern here to avoid circular include problems
+	extern GameHandler gameHandler;
 }
 
 // a UI "engine" that can be used for UI elements
@@ -147,10 +158,11 @@ public:
 	std::vector<s_image> images = {};
 
 	// functions for adding items to the UI handler
-	int addContainer(SDL_FRect src, SDL_FRect dest, std::vector<std::pair<SDL_FRect, ui_types>> positions, const std::string texture_id, ui_animations anim);
+	int addContainer(SDL_FRect src, SDL_FRect dest, std::vector<std::pair<SDL_FRect, ui_types>> positions, const std::string texture_id, ui_animations anim, bool renderContainer);
+	
 	int addButton(s_button temp_struct, int container_id, int wanted_pos_id);
 
-	void addText(s_text temp_text, int container_id, int wanted_pos_id);
+	int addText(s_text temp_text, int container_id, int wanted_pos_id);
 
 	void handleButtonClick(float mouseX, float mouseY, int buttonId) {
 		s_button* target_button = nullptr;
@@ -180,6 +192,30 @@ public:
 		}
 	}
 
+	s_button* getButton(int ID) {
+		for (s_button& button : buttons) {
+			if (button.personalID == ID) {
+				return &button;
+			}
+			else {
+				continue;
+			}
+		}
+		return {};
+	}
+
+	s_text* getText(int ID) {
+		for (s_text& text : texts) {
+			if (text.personalID == ID) {
+				return &text;
+			}
+			else {
+				continue;
+			}
+		}
+		return {};
+	}
+
 	static sarfl_uihandler& Instance() {
 		static sarfl_uihandler instance;
 		return instance;
@@ -205,6 +241,14 @@ class sarfl_arfl {
 			SDL_Color color = {};
 		};
 
+		struct highlightStruct {
+			SDL_FRect dest = {};
+			SDL_FRect src = {};
+			bool flipped = false;
+			SDL_Color color = {};
+			SDL_Texture* text = nullptr;
+		};
+
 		// !IMPORTANT! this is to make sure there are no memory leaks. This is the A in arfl.
 		void relieveMemory() {
 			for (auto& texture : textures) {
@@ -225,9 +269,29 @@ class sarfl_arfl {
 			return;
 		}
 
+		std::string getTextureName(SDL_Texture* texture) {
+			// this sounds useless but there are cases where you may need it
+			std::string text_name = "NULL";
+			for (auto& allocated_texture : textures) {
+				if (allocated_texture.second == texture) {
+					text_name = allocated_texture.first;
+					break;
+				}
+				else {
+					continue;
+				}
+			}
+			return text_name;
+		}
+
 		// this function is to add a FRect to the rendering queue
 		void addFRectToRenderList(const SDL_FRect& frect, SDL_Color color, z_layers ZIndex) {
 			frectsToLoad.push_back({ {frect, color} , ZIndex });
+			return;
+		}
+
+		void addHighlightToRenderList(SDL_Texture* texture, highlightStruct highlight) {
+			highlightsToLoad.insert({ texture, highlight });
 			return;
 		}
 
@@ -266,6 +330,12 @@ class sarfl_arfl {
 				if (textures.at(ref_name)) {
 					return textures.at(ref_name);
 				}
+				else {
+					std::cout << "WARNING: TEXTURE IS INVALID\n";
+				}
+			}
+			else {
+				std::cout << "WARNING: REFERENCE NAME '" << ref_name << "' IS INVALID\n";
 			}
 			return nullptr;
 		}
@@ -286,6 +356,7 @@ class sarfl_arfl {
 		std::vector<std::pair<textureStruct, z_layers>> texturesToLoad;
 		std::vector<std::pair<frectStruct, z_layers>> frectsToLoad;
 		std::vector<std::pair<s_container*, z_layers>> containersToLoad;
+		std::map<SDL_Texture*, highlightStruct> highlightsToLoad;
 		// these two maps are so that all allocated memory and things are in one place. Very efficient!
 		std::unordered_map<std::string, SDL_Texture*> textures;
 		std::unordered_map<std::string, SDL_FRect> atlas_pos;
@@ -400,17 +471,30 @@ public:
 	}
 
 	// get if the mouse down, and, if needed, grab its position
-	std::tuple<bool, std::optional<float>, std::optional<float>> mouseDown(bool needCoords) {
+	std::tuple<bool, bool, std::optional<float>, std::optional<float>> mouseDown(bool needCoords) {
+		bool leftClick, rightClick = false;
 		if (needCoords) {
 			float x = 0.0f;
 			float y = 0.0f;
-			bool mouse_down = SDL_GetMouseState(&x, &y);
+			SDL_MouseButtonFlags mouse_down = SDL_GetMouseState(&x, &y);
+			if (mouse_down & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) {
+				leftClick = true;
+			}
+			if (mouse_down & SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)) {
+				rightClick = true;
+			}
 			float screenX, screenY = 0.0f;
 			SDL_RenderCoordinatesFromWindow(renderer, x, y, &screenX, &screenY);
-			return std::make_tuple(mouse_down, screenX, screenY);
+			return std::make_tuple(leftClick, rightClick, screenX, screenY);
 		}
-		bool mouse_down = SDL_GetMouseState(nullptr, nullptr);
-		return std::make_tuple(mouse_down, std::nullopt, std::nullopt);
+		SDL_MouseButtonFlags mouse_down = SDL_GetMouseState(nullptr, nullptr);
+		if (mouse_down & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) {
+			leftClick = true;
+		}
+		if (mouse_down && SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)) {
+			rightClick = true;
+		}
+		return std::make_tuple(leftClick, rightClick, std::nullopt, std::nullopt);
 	}
 
 	// initialize libraries

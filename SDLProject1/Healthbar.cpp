@@ -1,3 +1,5 @@
+#pragma warning(disable : 4244)
+
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
 #include <iostream>
@@ -14,8 +16,8 @@ SDL_FRect destRectMain = { 0, 0, 0, 0 };
 
 
 void Healthbar::Setup(int Health, const int MaxHealth) {
-	ARFL.allocateTextureMemory("primaryHB", "assets/HealthBarMain.png");
-	ARFL.allocateTextureMemory("secondaryHB", "assets/HealthBarSecondary.png");
+	ARFL.allocateTextureMemory("primaryHB", "assets/UI/HealthBarMain.png");
+	ARFL.allocateTextureMemory("secondaryHB", "assets/UI/HealthBarSecondary.png");
 	MainHealthBar = ARFL.findTextureMemory("primaryHB");
 	SecondaryHealthBar = ARFL.findTextureMemory("secondaryHB");
 }

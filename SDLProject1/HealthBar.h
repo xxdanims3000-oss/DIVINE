@@ -6,7 +6,7 @@ extern SDL_Texture* SecondaryHealthBar;
 extern SDL_Texture* MainHealthBar;
 extern SDL_FRect srcRectMain;
 extern SDL_FRect destRectMain;
-extern class Healthbar {
+class Healthbar {
 public:
 	void Update(int health, const int MaxHealth);
 

@@ -1,4 +1,6 @@
-﻿#pragma region INCLUDE HEADERS
+﻿#pragma warning(disable : 4244)
+
+#pragma region INCLUDE HEADERS
 #include <SDL3/SDL.h>
 #include <SDL3_image/SDL_image.h>
 #include <SDL3/SDL_render.h>
@@ -17,6 +19,7 @@
 #include "LevelDatas.h"
 #include "sarfl.h"
 #include "darkMatter.h"
+#include "Item.h"
 #pragma endregion
 
 #pragma region VARIABLES, STRUCTS, AND CONTAINERS
@@ -48,6 +51,11 @@ int mapX = 1;
 int mapY = 1;
 
 char filePathBuffer[128] = {};
+
+// Player mainPlayer; // moved to Player.cpp to avoid duplicate symbol
+
+// definition for the global declared in sarfl.h
+GameHandler SARFL_globals::gameHandler;
 
 std::map<std::string, int> enemy_ids = { {"Death Stalker", 1}, {"Rockapiller", 2} };
 
@@ -133,6 +141,9 @@ struct Decoration {
 	int d_id = -1;
 	bool breakable = false;
 	bool broken = false;
+	bool dropsItem = false;
+	s_item droppedItem = {};
+	int quantity = 0;
 	int e_id = -1;
 	int x = 0;
 	int y = 0;
@@ -143,12 +154,17 @@ std::vector<Decoration> decors = {};
 struct DecorStruct {
 	SDL_Texture* d_text = nullptr;
 	SDL_Texture* d_broken_text = nullptr;
+	bool dropsItem = false;
+	s_item droppedItem = {};
+	int quantity = 0;
 	float w = 0.0f;
 	float h = 0.0f;
 	float xOffset = 0.0f;
 	float yOffset = 0.0f;
+	int ID = -1;
+	int e_ID = -1;
 };
-std::map<int, DecorStruct> decorindex = {};
+std::map<int, DecorStruct> decoration_index = {};
 #pragma endregion
 
 #pragma region MISCELLANIOUS FUNCTIONS
@@ -156,17 +172,12 @@ void DebugDrawRect(SDL_Renderer* renderer, SDL_Rect rect, SDL_Color color)
 {
 	SDL_SetRenderDrawColor(renderer, color.r, color.g, color.b, 255);
 	SDL_FRect conv;
-	conv.w = rect.w;
-	conv.h = rect.h;
-	conv.x = rect.x;
-	conv.y = rect.y;
+	conv.w = (float)rect.w;
+	conv.h = (float)rect.h;
+	conv.x = (float)rect.x;
+	conv.y = (float)rect.y;
 	SDL_RenderRect(renderer, &conv);
 }
-
-void GameHandler::addFRectToDebug(SDL_FRect frect) {
-	DebugRects.push_back(frect);
-}
-
 
 std::tuple<std::string, int, int, int> getEnemyInfo(int enemyIndex) {
 	if (all_levels.find(level) != all_levels.end()) {
@@ -179,15 +190,17 @@ std::tuple<std::string, int, int, int> getEnemyInfo(int enemyIndex) {
 	}
 }
 
-std::tuple<int, bool, int> getDecorInfo(int decorIndex) {
+DecorStruct getDecorInfo(int decorIndex) {
 	if (all_levels.find(level) != all_levels.end()) {
-		for (int j = 0; j < all_levels[level].dd.decoration_ids.size(); j++) {
-			LevelData ld = all_levels[level];
-			if (j == decorIndex) {
-				return std::make_tuple(ld.dd.decoration_ids[j], ld.dd.breakable[j], ld.dd.event_ids[j]);
+		LevelData ld = all_levels[level];
+		for (auto& decor : ld.decor_ids) {
+			if (decor.second == decorIndex && decoration_index.find(decor.first) != decoration_index.end()) {
+				DecorStruct new_decor = decoration_index[decor.first];
+				return new_decor;
 			}
 		}
 	}
+	return {};
 }
 
 SDL_Texture* getVignetteIntensity() {
@@ -339,6 +352,7 @@ void GameHandler::cleanValues() {
 	previousIndexEnemy = -1;
 	previousIndexDecor = -1;
 	PS.clearParticles();
+	itemHandler.clearItems();
 	for (size_t i = 0; i < enemies.size(); ) {
 		enemies[i].enemy->cleanup();
 		delete enemies[i].enemy;
@@ -348,14 +362,15 @@ void GameHandler::cleanValues() {
 
 void allocateTextureMemoryOnStart() {
 	#pragma region MISC
-	ARFL.allocateTextureMemory("Vignette1", "assets/Vignette_intensity_1.png");
-	ARFL.allocateTextureMemory("Vignette2", "assets/Vignette_intensity_2.png");
-	ARFL.allocateTextureMemory("Vignette3", "assets/Vignette_intensity_3.png");
+	ARFL.allocateTextureMemory("Vignette1", "assets/Foregrounds/Vignette_intensity_1.png");
+	ARFL.allocateTextureMemory("Vignette2", "assets/Foregrounds/Vignette_intensity_2.png");
+	ARFL.allocateTextureMemory("Vignette3", "assets/Foregrounds/Vignette_intensity_3.png");
 	ARFL.allocateTextureMemory("Crystal1", "assets/decoration/open/Crystal1.png");
 	ARFL.allocateTextureMemory("Crystal1Broken", "assets/decoration/open/breakables/Crystal1_Broken.png");
-	ARFL.allocateTextureMemory("Tinore", "assets/TinOre.png");
-	ARFL.allocateTextureMemory("TinCoin", "assets/TinCoin.png");
-	ARFL.allocateTextureMemory("SecondaryHB", "assets/HealthBarSecondary.png");
+	ARFL.allocateTextureMemory("CrystalBundle", "assets/Items/crystal_bundle.png");
+	ARFL.allocateTextureMemory("Tinore", "assets/decoration/TinOre.png");
+	ARFL.allocateTextureMemory("TinCoin", "assets/Items/TinCoin.png");
+	ARFL.allocateTextureMemory("SecondaryHB", "assets/UI/HealthBarSecondary.png");
 	#pragma endregion
 
 	#pragma region ATLASES
@@ -363,28 +378,28 @@ void allocateTextureMemoryOnStart() {
 	#pragma endregion
 
 	#pragma region PLAYER
-	ARFL.allocateTextureMemory("JumpN", "assets/Normal_Jump_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("JumpF", "assets/Flipped_Jump_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("FallN", "assets/Normal_Fall_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("FallF", "assets/Flipped_Fall_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("WalkN", "assets/Normal_Movement_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("WalkF", "assets/Flipped_Movement_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("AttackN", "assets/Normal_Attack_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("AttackF", "assets/Flipped_Attack_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("IdleN", "assets/Normal_Idle_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("IdleF", "assets/Flipped_Idle_SS_DIVINE.png");
-	ARFL.allocateTextureMemory("moneyTexture", "assets/TinCoin.png");
+	ARFL.allocateTextureMemory("JumpN", "assets/Player/Normal/Normal_Jump_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("JumpF", "assets/Player/Flipped/Flipped_Jump_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("FallN", "assets/Player/Normal/Normal_Fall_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("FallF", "assets/Player/Flipped/Flipped_Fall_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("WalkN", "assets/Player/Normal/Normal_Movement_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("WalkF", "assets/Player/Flipped/Flipped_Movement_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("AttackN", "assets/Player/Normal/Normal_Attack_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("AttackF", "assets/Player/Flipped/Flipped_Attack_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("IdleN", "assets/Player/Normal/Normal_Idle_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("IdleF", "assets/Player/Flipped/Flipped_Idle_SS_DIVINE.png");
+	ARFL.allocateTextureMemory("moneyTexture", "assets/Items/TinCoin.png");
 	#pragma endregion
 
 	#pragma region ENEMIES
-	ARFL.allocateTextureMemory("DeathStalkerWalk", "assets/Normal_Movement_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("DeathStalkerHurt", "assets/Normal_Hurt_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("DeathStalkerDead", "assets/Normal_Dead_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("DeathStalkerAttack", "assets/Normal_Attack_SS_DeathStalker.png");
-	ARFL.allocateTextureMemory("RockapillerWalk", "assets/Normal_Movement_SS_Rockapiller.png");
-	ARFL.allocateTextureMemory("RockapillerHurt", "assets/Normal_Hurt_SS_Rockapiller.png");
-	ARFL.allocateTextureMemory("RockapillerDead", "assets/Normal_Dead_SS_Rockapiller.png");
-	ARFL.allocateTextureMemory("RockapillerAttack", "assets/Normal_Attack_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("DeathStalkerWalk", "assets/Enemies/Death Stalker/Normal_Movement_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerHurt", "assets/Enemies/Death Stalker/Normal_Hurt_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerDead", "assets/Enemies/Death Stalker/Normal_Dead_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("DeathStalkerAttack", "assets/Enemies/Death Stalker/Normal_Attack_SS_DeathStalker.png");
+	ARFL.allocateTextureMemory("RockapillerWalk", "assets/Enemies/Rockapiller/Normal_Movement_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerHurt", "assets/Enemies/Rockapiller/Normal_Hurt_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerDead", "assets/Enemies/Rockapiller/Normal_Dead_SS_Rockapiller.png");
+	ARFL.allocateTextureMemory("RockapillerAttack", "assets/Enemies/Rockapiller/Normal_Attack_SS_Rockapiller.png");
 	#pragma endregion
 
 	#pragma region LEVEL
@@ -395,6 +410,8 @@ void allocateTextureMemoryOnStart() {
 	ARFL.allocateTextureMemory("back1-3", "assets/backgrounds/BackgroundTC1-3.png");
 	ARFL.allocateTextureMemory("fore1-3", "assets/foregrounds/foregroundTC1-3.png");
 	#pragma endregion
+
+	decoration_index.insert({ 1, {ARFL.findTextureMemory("Crystal1"), ARFL.findTextureMemory("Crystal1Broken"), true, {ARFL.findTextureMemory("CrystalBundle"), {0, 0, 25, 25}}, 1, 100, 100, 0, 35, 1, 0 } });
 }
 
 void addAtlasPositions() {
@@ -420,7 +437,6 @@ void addAtlasPositions() {
 }
 
 void setValuesOnStart() {
-	decorindex.insert({ 1, {ARFL.findTextureMemory("Crystal1"), ARFL.findTextureMemory("Crystal1Broken"), 100, 100, 0, 35}});
 	vignette1 = ARFL.findTextureMemory("Vignette1");
 	vignette2 = ARFL.findTextureMemory("Vignette2");
 	vignette3 = ARFL.findTextureMemory("Vignette3");
@@ -611,10 +627,10 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformOverlapX(SDL_FRect dest, b
 	newDestRect.w = dest.w / 2;
 	newDestRect.h = dest.h - 20;
 	if (flipped) {
-		newDestRect.x = (int)(dest.x + dest.w - newDestRect.w);
+		newDestRect.x = dest.x + dest.w - newDestRect.w;
 	}
 	else {
-		newDestRect.x = (int)dest.x;
+		newDestRect.x = dest.x;
 	}
 	newDestRect.y = dest.y;
 
@@ -692,7 +708,7 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 		if (SDL_HasRectIntersectionFloat(&newMDest, &adjustedPlatformRect)) {
 			overlapped = true;
 			if (dest.y < bestY) {
-				bestY = dest.y;
+				bestY = (int)dest.y;
 			}
 		}
 	}
@@ -928,13 +944,18 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 			int nextIndex = previousIndexDecor + 1;
 			LevelData ld;
 			ld = all_levels[level];
-			if (nextIndex < ld.dd.decoration_ids.size()) {
-				auto [id, breakable, event] = getDecorInfo(nextIndex);
+			if (nextIndex < ld.decor_ids.size()) {
+				DecorStruct decor_info;
+				if (getDecorInfo(nextIndex).ID != -1) {
+					decor_info = getDecorInfo(nextIndex);
+				}
 				previousIndexDecor = nextIndex;
 				Decoration decor;
-				decor.d_id = id;
-				decor.breakable = breakable;
-				decor.e_id = event;
+				decor.d_id = decor_info.ID;
+				decor.breakable = decor_info.d_broken_text ? true : false;
+				decor.e_id = decor_info.e_ID;
+				decor.dropsItem = decor_info.dropsItem;
+				decor.droppedItem = decor_info.droppedItem;
 				decor.x = static_cast<int>(pixelX);
 				decor.y = static_cast<int>(pixelY);
 				decor.broken = false;
@@ -1219,16 +1240,33 @@ std::pair<bool, bool> GameHandler::ChangeCameraOffsetUp(float playerY, float del
 
 	// Scroll up (player moving down)
 	if (screenY > screenBottomThreshold) {
-		if (cameraYOffset > (float)-LevelBottom) {
-			cameraYOffset -= 6.0f * delta_time;
-			if (cameraYOffset < (float)(-LevelBottom + SCREENHEIGHT) / 64.0f) {
-				cameraYOffset = (float)(-LevelBottom + SCREENHEIGHT) / 64.0f;
+		if (all_levels.find(level) != all_levels.end()) {
+			if (all_levels[level].zero_scroll) {
+				if (cameraYOffset > 0.0f) {
+					cameraYOffset -= 6.0f * delta_time;
+					if (cameraYOffset < 0.0f) {
+						cameraYOffset = 0.0f;
+					}
+					LevelExitBottom -= cameraYOffset * 64;
+					return { true, false };
+				}
+				else {
+					return { false, false };
+				}
 			}
-			LevelExitBottom -= cameraYOffset * 64;
-			return { true, false };
-		}
-		else {
-			return { false, false };
+			else {
+				if (cameraYOffset > (float)-LevelBottom) {
+					cameraYOffset -= 6.0f * delta_time;
+					if (cameraYOffset < (float)(-LevelBottom + SCREENHEIGHT) / 64.0f) {
+						cameraYOffset = (float)(-LevelBottom + SCREENHEIGHT) / 64.0f;
+					}
+					LevelExitBottom -= cameraYOffset * 64;
+					return { true, false };
+				}
+				else {
+					return { false, false };
+				}
+			}
 		}
 	}
 	if (yChecks < maxYChecks) {
@@ -1255,6 +1293,7 @@ void GameHandler::DrawEnemy(SDL_Texture* enemyCurrentLoadedSurface, SDL_FRect en
 		ARFL.addTextureToRenderList({ enemyCurrentLoadedSurface, enemyDest, enemySrc, flipped ? true : false }, MIDDLE);
 	}
 }
+
 void DrawOres() {
 	for (int i = 0; i < NUMBER_OF_ORES; i++) {
 		if (ores[i] == nullptr) {
@@ -1326,7 +1365,7 @@ void DrawIcon(SDL_Texture* CIcon, SDL_FRect CIDest) {
 }
 
 void DrawSecondHealthBar(SDL_Texture* secondHB, SDL_FRect SecondHBSrc) {
-	ARFL.addTextureToRenderList({ secondHB, SecondHBSrc, {} }, TOP);
+	ARFL.addTextureToRenderList({ secondHB, SecondHBSrc, {} }, MIDDLETOP);
 }
 
 void DrawVignette() {
@@ -1339,13 +1378,13 @@ void DrawVignette() {
 }
 
 void DrawDecorations() {
-	for (int i = 0; i < decors.size(); i++) {
+	for (Decoration& decor : decors) {
 		SDL_FRect decorRect;
-		decorRect.x = decors[i].x - cameraXOffset * 64 + decorindex[decors[i].d_id].xOffset;
-		decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
-		decorRect.w = decorindex[decors[i].d_id].w;
-		decorRect.h = decorindex[decors[i].d_id].h;
-		ARFL.addTextureToRenderList({ decors[i].broken ? decorindex[decors[i].d_id].d_broken_text : decorindex[decors[i].d_id].d_text , decorRect, {} }, MIDDLE);
+		decorRect.x = decor.x - cameraXOffset * 64 + decoration_index[decor.d_id].xOffset;
+		decorRect.y = decor.y + cameraYOffset * 64 - decoration_index[decor.d_id].yOffset;
+		decorRect.w = decoration_index[decor.d_id].w;
+		decorRect.h = decoration_index[decor.d_id].h;
+		ARFL.addTextureToRenderList({ decor.broken ? decoration_index[decor.d_id].d_broken_text : decoration_index[decor.d_id].d_text , decorRect, {} }, MIDDLE);
 	}
 }
 
@@ -1365,7 +1404,7 @@ void drawLevel() {
 		if (YScrollingLevel) {
 			BGdest.y = (BGdest.y - BGdest.h + SCREENHEIGHT) + cameraYOffset * 32;
 		}
-		ARFL.addTextureToRenderList({ fgT, FGdest, {} }, TOP);
+		ARFL.addTextureToRenderList({ fgT, FGdest, {} }, MIDDLETOP);
 		ARFL.addTextureToRenderList({ bgT, BGdest, {} }, BOTTOM);
 	}
 }
@@ -1404,6 +1443,7 @@ void GameHandler::MainDraw(SDL_Texture* playerCurrentLoadedSurface, SDL_FRect pl
 	DrawText(text, textDest, &textSrc);
 	DrawIcon(CIcon, CIDest);
 	DrawVignette();
+	itemHandler.HandleItem(cameraXOffset, cameraYOffset);
 	if (DEBUG_COLLISION) {
 		for (auto& rect : DebugRects) {
 			ARFL.addFRectToRenderList(rect, { 125, 125, 125, 125 }, TOP);
@@ -1562,6 +1602,8 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 				if (!enemies[i].enemy->hurt && enemies[i].enemy->HurtCooldown <= 0) {
 					enemies[i].enemyHealth -= damage;
 					enemies[i].enemy->HurtCooldown = enemies[i].enemy->MaxHurtCooldown;
+					enemies[i].enemy->Frametimer = 0.0f;
+					enemies[i].enemy->Currentframe = 0;
 					enemies[i].enemy->hurt = true;
 					hit_occured = true;
 					hitType = "enemy";
@@ -1613,17 +1655,31 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 				hit_occured = true;
 			}
 		}
-		for (int i = 0; i < decors.size(); i++) {
-			if (decors[i].breakable && !decors[i].broken) {
-				SDL_FRect decorRect;
-				decorRect.x = decors[i].x - cameraXOffset * 64 + decorindex[decors[i].d_id].xOffset;
-				decorRect.y = decors[i].y + cameraYOffset * 64 - decorindex[decors[i].d_id].yOffset;
-				decorRect.h = decorindex[decors[i].d_id].h;
-				decorRect.w = decorindex[decors[i].d_id].w;
+		for (Decoration& decor: decors) {
+			if (decor.breakable && !decor.broken) {
+				SDL_FRect decorRect = {0};
+				decorRect.x = decor.x - cameraXOffset * 64 + decoration_index[decor.d_id].xOffset;
+				decorRect.y = decor.y + cameraYOffset * 64 - decoration_index[decor.d_id].yOffset + 100;
+				decorRect.h = decoration_index[decor.d_id].h;
+				decorRect.w = decoration_index[decor.d_id].w;
 				if (SDL_HasRectIntersectionFloat(&pDest, &decorRect)) {
-					decors[i].broken = true;
+					decor.broken = true;
 					hitType = "decoration";
 					hit_occured = true;
+					if (decor.dropsItem) {
+						std::cout << "dropping item!\n";
+						SDL_FRect new_item_pos = decor.droppedItem.dest;
+						new_item_pos.w = decor.droppedItem.dest.w;
+						new_item_pos.h = decor.droppedItem.dest.h;
+						new_item_pos.x = decor.x + decoration_index[decor.d_id].xOffset;
+						new_item_pos.y = decor.y - decoration_index[decor.d_id].yOffset + 100 - new_item_pos.h;
+						decor.droppedItem.dest = new_item_pos;
+						s_item new_item;
+						new_item.dest = new_item_pos;
+						new_item.sprite = decor.droppedItem.sprite;
+						new_item.src = decor.droppedItem.src;
+						itemHandler.AddNewItem(new_item);
+					}
 				}
 			}
 			else {
@@ -1641,7 +1697,7 @@ void GameHandler::CheckForCoinOverlap(SDL_FRect* pDest) {
 		if (tinCoins[i] == nullptr || coinInst[i] == nullptr) {
 			continue;
 		}
-		SDL_FRect adjustedCoinRect;
+		SDL_FRect adjustedCoinRect = {};
 		adjustedCoinRect.h = coinInst[i]->CoinDest.h;
 		adjustedCoinRect.w = coinInst[i]->CoinDest.w;
 		adjustedCoinRect.x = coinInst[i]->CoinDest.x - cameraXOffset * 64;

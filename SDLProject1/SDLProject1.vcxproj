@@ -145,6 +145,7 @@
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="GameHandler.cpp" />
     <ClCompile Include="Healthbar.cpp" />
+    <ClCompile Include="item.cpp" />
     <ClCompile Include="Main.cpp" />
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="PPaths.cpp" />
@@ -153,6 +154,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="darkMatter.h" />
+    <ClInclude Include="Item.h" />
     <ClInclude Include="sarfl.h" />
     <ClInclude Include="GameHandler.h" />
     <ClInclude Include="HandleCarrot.h" />
