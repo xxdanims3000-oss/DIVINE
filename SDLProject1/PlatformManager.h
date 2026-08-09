@@ -6,7 +6,7 @@
 class PManager {
 public:
 
-	void ProcessTileCharacter(char tileChar, int x, int y, int verticleOffset, bool surroundingCheck, int direction);
+	void ProcessTileCharacter(char tileChar, int x, int y, int verticleOffset, bool surroundingCheck);
 
 	void CreatePlatform(int X, int Y, int XSize, int YSize);
 

@@ -15,6 +15,7 @@
 #include "HealthBar.h"
 #include "GameHandler.h"
 #include "sarfl.h"
+#include "Shopkeeper.h"
 
 Player player;
 Healthbar healthbar;
@@ -25,11 +26,11 @@ int main() {
 	}
 	_CrtSetDbgFlag(_CRTDBG_ALLOC_MEM_DF | _CRTDBG_LEAK_CHECK_DF);
 	std::srand(time(NULL));
-	auto [money, health, path, progress] = SARFL_globals::gameHandler.GameStart(player);
-	healthbar.Setup(player.PlayerHealth, player.MaxHealth);
-	player.handleInput(player, money, health, path, progress);
-	healthbar.Clean();
-	SCore.shutdown();
+	SCore.gameSetup();
+	while (!quit) {
+		SCore.gameUpdate();
+	}
 	_CrtDumpMemoryLeaks();
+	SCore.gameClose();
 	return 0;
 }

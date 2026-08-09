@@ -1,5 +1,11 @@
+#pragma warning(disable : 4244)
+#pragma warning(disable : 4267)
+#pragma warning(disable : 4804)
+#pragma warning(disable : 4551)
+
 #include <SDL3/SDL.h>
 #include <SDL3_mixer/SDL_mixer.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <map>
 #include <vector>
 #include <algorithm>
@@ -109,29 +115,37 @@ void sarfl_arfl::renderAll() {
 			SDL_RenderTexture(renderer, container.first->texture, c_src, &c_display_dest);
 		}
 		for (s_button& button : UIH.buttons) {
-			if (button.containerID == container.first->id) {
+			if (button.containerID == container.first->id && button.render) {
 				const SDL_FRect* b_src = (button.src.w == 0.0f && button.src.h == 0.0f)
 					? NULL
 					: &button.src;
 				SDL_FRect b_display_dest = button.dest;
 				b_display_dest.w *= container.first->size_multiplier;
 				b_display_dest.h *= container.first->size_multiplier;
+				SDL_FRect b_text_dest = b_display_dest;
+				if (button.text) {
+					SDL_GetTextureSize(button.t_text, &b_text_dest.w, &b_text_dest.h);
+					if (b_text_dest.w > b_display_dest.w) { b_text_dest.w = b_display_dest.w; }
+					if (b_text_dest.h > b_display_dest.h) { b_text_dest.h = b_display_dest.h; }
+				}
 				if (container.first->anim == EASE) {
 					float localX = button.dest.x - container.first->dest.x;
 					float localY = button.dest.y - container.first->dest.y;
 					b_display_dest.x = c_display_dest.x + (localX * container.first->size_multiplier);
 					b_display_dest.y = c_display_dest.y + (localY * container.first->size_multiplier);
+					b_text_dest.x = c_display_dest.x + (localX * container.first->size_multiplier);
+					b_text_dest.y = c_display_dest.y + (localY * container.first->size_multiplier);
 				}
 				if (button.showBackground) {
 					SDL_SetRenderDrawColor(renderer, button.backgroundColor.r, button.backgroundColor.g, button.backgroundColor.b, button.backgroundColor.a);
 					SDL_RenderFillRect(renderer, &b_display_dest);
 					SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 				}
-				SDL_RenderTexture(renderer, button.t_text, b_src, &b_display_dest);
+				SDL_RenderTexture(renderer, button.t_text, b_src, &b_text_dest);
 			}
 		}
 		for (const s_text& textblock : UIH.texts) {
-			if (textblock.containerID == container.first->id && textblock.t_text != nullptr) {
+			if (textblock.containerID == container.first->id && textblock.t_text != nullptr && textblock.render) {
 				const SDL_FRect* t_src = (textblock.src.w == 0.0f && textblock.src.h == 0.0f)
 										? NULL
 										: &textblock.src;
@@ -154,12 +168,6 @@ void sarfl_arfl::renderAll() {
 				}
 				SDL_RenderTexture(renderer, textblock.t_text, t_src, &t_display_dest);
 			}
-			else if (textblock.t_text == nullptr) {
-				std::cout << "WARNING: TEXT TEXTURE IS INVALID!\n";
-			}
-			else if (textblock.containerID != container.first->id) {
-				std::cout << "This text does not belong to container " << container.first->id << std::endl;
-			}
 		}
 		if (container.first->size_multiplier >= 1.0f) {
 			container.first->size_multiplier = 1.0f;
@@ -181,17 +189,37 @@ void sarfl_arfl::renderAll() {
 
 void sarfl_arfl::allocateTextureMemory(std::string ref_name, const char* fp, SDL_Texture* texture) {
 	SDL_Texture* tex;
-	if (texture == nullptr) {
+	bool replaced = false;
+	for (auto& Texture : textures) {
+		if (Texture.first == ref_name) {
+			replaced = true;
+			std::cout << "Texture already exists, replacing instead\n";
+			if (texture == nullptr) {
 
-		tex = IMG_LoadTexture(renderer, fp);
-		if (!tex) {
-		std::cout << "Failed to load: " << fp << " Error: " << SDL_GetError() << std::endl;
+				tex = IMG_LoadTexture(renderer, fp);
+				if (!tex) {
+					std::cout << "Failed to load: " << fp << " Error: " << SDL_GetError() << std::endl;
+				}
+			}
+			else {
+				tex = texture;
+			}
+			break;
 		}
 	}
-	else {
-		tex = texture;
+	if (!replaced) {
+		if (texture == nullptr) {
+
+			tex = IMG_LoadTexture(renderer, fp);
+			if (!tex) {
+				std::cout << "Failed to load: " << fp << " Error: " << SDL_GetError() << std::endl;
+			}
+		}
+		else {
+			tex = texture;
+		}
+		textures.insert({ ref_name, tex });
 	}
-	textures.insert({ ref_name, tex });
 	return;
 }
 
@@ -507,6 +535,11 @@ bool sarfl_core::init() {
 	}
 	screenSurface = SDL_GetWindowSurface(window);
 
+	font = TTF_OpenFont("Assets/Fonts/Monas-BLBW8.ttf", 24);
+	if (!font) {
+		std::cout << "ERROR LOADING FONT!";
+		return false;
+	}
 
 	int drawW, drawH;
 	SDL_GetRenderOutputSize(renderer, &drawW, &drawH);

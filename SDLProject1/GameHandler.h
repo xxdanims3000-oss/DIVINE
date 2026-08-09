@@ -10,6 +10,14 @@
 
 class darkMatter;
 
+struct saveStruct {
+	int money = 0;
+	int path = -1;
+	int progress = -1;
+	int health = 100;
+	std::vector<std::pair<std::string, int>> items = {};
+};
+
 const int MAX_ENEMIES = 10;
 class GameHandler {
 public:
@@ -53,7 +61,9 @@ public:
 	}
 
 	void setOffset(int xOffset, int yOffset, std::string direction);
-	std::tuple<int, int, int, int> GameStart(Player player);
+	std::tuple<int, int, int, int> GameStart();
+
+	void getInventorySaveData(Player& player);
 
 	void GameUpdate(darkMatter& darkmatter, Player& player);
 
@@ -77,7 +87,7 @@ public:
 
 	void DrawBPlatforms();
 
-	void RelieveTextures(int money, int health, int path, int progress);
+	void closeGame(saveStruct save_details);
 
 	void toggleYTrans();
 

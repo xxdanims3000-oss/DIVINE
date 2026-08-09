@@ -4,12 +4,12 @@ class TinCoin
 {
 public:
 	SDL_FRect CoinDest;
-	int VelocityY;
-	float VelocityX;
-	int CoinX;
-	int CoinY;
-	int CoinW;
-	int CoinH;
+	int VelocityY = 0;
+	float VelocityX = 0.0f;
+	int CoinX = 0;
+	int CoinY = 0;
+	int CoinW = 0;
+	int CoinH = 0;
 	bool Grounded = false;
 	bool Invulnerable = true;
 	int ITimer = 0;

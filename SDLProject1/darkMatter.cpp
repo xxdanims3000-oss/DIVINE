@@ -21,7 +21,7 @@ void darkMatter::initiateAttack(SDL_FRect playerDest, bool Pflipped, int Pdamage
 				DMdestination = { playerDest.x + 50, playerDest.y + playerDest.h / 2 + 70, 100, 300 };
 			}
 			break;
-		case AIR:
+		case AIRDOWN:
 			if (Pflipped) {
 				DMdest = { playerDest.x + 150, playerDest.y, 100, 100 };
 				DMdestination = { playerDest.x, playerDest.y + playerDest.h, 100, 100 };
@@ -30,6 +30,18 @@ void darkMatter::initiateAttack(SDL_FRect playerDest, bool Pflipped, int Pdamage
 			else {
 				DMdest = { playerDest.x - 150, playerDest.y, 100, 100 };
 				DMdestination = { playerDest.x, playerDest.y + playerDest.h, 100, 100 };
+				DMdestination2 = { playerDest.x + 100, playerDest.y, 100, 100 };
+			}
+			break;
+		case AIRUP:
+			if (Pflipped) {
+				DMdest = { playerDest.x + 150, playerDest.y, 100, 100 };
+				DMdestination = { playerDest.x, playerDest.y - playerDest.h, 100, 100 };
+				DMdestination2 = { playerDest.x - 100, playerDest.y, 100, 100 };
+			}
+			else {
+				DMdest = { playerDest.x - 150, playerDest.y, 100, 100 };
+				DMdestination = { playerDest.x, playerDest.y - playerDest.h, 100, 100 };
 				DMdestination2 = { playerDest.x + 100, playerDest.y, 100, 100 };
 			}
 			break;

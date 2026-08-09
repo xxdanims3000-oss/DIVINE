@@ -4,6 +4,7 @@
 #include <SDL3_ttf/SDL_ttf.h>
 #include <SDL3_mixer/SDL_mixer.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3_ttf/SDL_ttf.h>
 #include <vector>
 #include <string>
 #include <cstring>
@@ -16,6 +17,8 @@
 #include <functional>
 #include <random>
 #include <map>
+#include "Item.h"
+#include "Shopkeeper.h"
 // forward-declare GameHandler to avoid circular include with GameHandler.h / Item.h
 class GameHandler;
 
@@ -28,6 +31,8 @@ extern SDL_Surface* screenSurface;
 
 extern MIX_Mixer* mixer;
 extern SDL_Renderer* renderer;
+
+inline TTF_Font* font;
 
 inline float delta_time;
 
@@ -111,6 +116,8 @@ struct s_button {
 	std::function<void()> onClick;
 	bool showBackground = false;
 	SDL_Color backgroundColor = {};
+	bool render = true;
+	bool text = false;
 
 	bool press_state = false;
 };
@@ -124,6 +131,7 @@ struct s_text {
 	SDL_Texture* t_text = nullptr;
 	bool showBackground = false;
 	SDL_Color backgroundColor = {};
+	bool render = true;
 };
 
 namespace SARFL_tools {
@@ -173,7 +181,7 @@ public:
 				break;
 			}
 		}
-		if (target_button) {
+		if (target_button && target_button->render) {
 			if (SARFL_tools::pointInRect(mouseX, mouseY, target_button->dest)) {
 				if (target_button->onClick) {
 					target_button->onClick();
@@ -361,8 +369,8 @@ class sarfl_arfl {
 		std::unordered_map<std::string, SDL_Texture*> textures;
 		std::unordered_map<std::string, SDL_FRect> atlas_pos;
 		// this is so I don't have to create a separate function for each and every element to render.
-		template<typename T>
 		// just so that our textures, FRects, and UI elements are rendered correctly
+		template<typename T>
 		void sortVectorByZIndex(std::vector<std::pair<T, z_layers>>& vec) {
 			std::sort(vec.begin(), vec.end(), [](const std::pair<T, z_layers>& a, const std::pair<T, z_layers>& b) {
 				return a.second > b.second;
@@ -433,6 +441,8 @@ inline sarfl_particlesys& PS = sarfl_particlesys::Instance();
 // for input
 inline 	SDL_Event e;
 
+inline bool quit;
+
 class sarfl_core {
 public:
 
@@ -472,7 +482,8 @@ public:
 
 	// get if the mouse down, and, if needed, grab its position
 	std::tuple<bool, bool, std::optional<float>, std::optional<float>> mouseDown(bool needCoords) {
-		bool leftClick, rightClick = false;
+		bool leftClick = false;
+		bool  rightClick = false;
 		if (needCoords) {
 			float x = 0.0f;
 			float y = 0.0f;
@@ -483,7 +494,8 @@ public:
 			if (mouse_down & SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)) {
 				rightClick = true;
 			}
-			float screenX, screenY = 0.0f;
+			float screenX = 0.0f;
+			float  screenY = 0.0f;
 			SDL_RenderCoordinatesFromWindow(renderer, x, y, &screenX, &screenY);
 			return std::make_tuple(leftClick, rightClick, screenX, screenY);
 		}
@@ -491,11 +503,17 @@ public:
 		if (mouse_down & SDL_BUTTON_MASK(SDL_BUTTON_LEFT)) {
 			leftClick = true;
 		}
-		if (mouse_down && SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)) {
+		if (mouse_down & SDL_BUTTON_MASK(SDL_BUTTON_RIGHT)) {
 			rightClick = true;
 		}
 		return std::make_tuple(leftClick, rightClick, std::nullopt, std::nullopt);
 	}
+
+	void gameUpdate();
+
+	void gameSetup();
+
+	void gameClose();
 
 	// initialize libraries
 	bool init();

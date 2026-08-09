@@ -1,3 +1,5 @@
+#pragma warning(disable : 4244)
+
 #include <iostream>
 #include <SDL3/SDL.h>
 #include <math.h>

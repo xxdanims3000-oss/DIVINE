@@ -66,6 +66,7 @@ void Item::HandleClick(float MouseX, float MouseY) {
 			if (SARFL_tools::pointInRect(MouseX, MouseY, screenDest)) {
 				std::cout << "One " << ARFL.getTextureName(items[i].sprite) << " collected!\n";
 				SARFL_globals::gameHandler.playergame.addItemToInventory(items[i]);
+				std::cout << "Price of item: " << items[i].price << std::endl;
 				deleteItem(items[i].ID);
 			}
 			else {

@@ -4,13 +4,13 @@
 #include <vector>
 #include <string>
 #include <iostream>
-#include "sarfl.h"
 
 struct s_item {
 	SDL_Texture* sprite = nullptr;
 	SDL_FRect dest = {};
 	SDL_FRect src = {};
 	int ID = 0;
+	int price = 0;
 	bool hovered = false;
 };
 
@@ -20,7 +20,8 @@ class Item {
 	private:
 		int latestId = 0;
 		bool mouseAlreadyClicked = false;
-		float CameraX, CameraY = 0.0f;
+		float CameraX = 0.0f;
+		float CameraY = 0.0f;
 	public:
 	void AddNewItem(s_item& base);
 	void handleHover(float MouseX, float MouseY);

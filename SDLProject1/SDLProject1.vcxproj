@@ -135,9 +135,10 @@
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>
-      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <GenerateDebugInformation>false</GenerateDebugInformation>
       <AdditionalLibraryDirectories>C:\Users\deaco\source\repos\SDLProject1\SDLProject1\Libraries\SDL3_image-3.4.0\lib\x64;C:\Users\deaco\source\repos\SDLProject1\SDLProject1\Libraries\SDL3_ttf-3.1.0\lib\x64;C:\Users\deaco\source\repos\SDLProject1\SDLProject1\Libraries\SDL3_mixer-3.1.2\lib\x64;C:\Users\deaco\source\repos\SDLProject1\SDLProject1\Libraries\SDL3-3.4.0\lib\x64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalDependencies>SDL3.lib;SDL3_image.lib;SDL3_ttf.lib;SDL3_mixer.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <ProgramDatabaseFile>No /DEBUG</ProgramDatabaseFile>
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
@@ -150,6 +151,7 @@
     <ClCompile Include="Player.cpp" />
     <ClCompile Include="PPaths.cpp" />
     <ClCompile Include="sarfl.cpp" />
+    <ClCompile Include="Shopkeeper.cpp" />
     <ClCompile Include="TinCoin.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -159,6 +161,7 @@
     <ClInclude Include="GameHandler.h" />
     <ClInclude Include="HandleCarrot.h" />
     <ClInclude Include="HealthBar.h" />
+    <ClInclude Include="Shopkeeper.h" />
     <ClInclude Include="Tools.h" />
     <ClInclude Include="LevelDatas.h" />
     <ClInclude Include="PlatformManager.h" />

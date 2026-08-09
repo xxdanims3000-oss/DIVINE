@@ -7,7 +7,8 @@ class Player;
 
 enum ATTACK_TYPES {
 	GROUND,
-	AIR
+	AIRUP,
+	AIRDOWN
 };
 
 class darkMatter {

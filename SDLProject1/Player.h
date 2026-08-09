@@ -11,7 +11,6 @@
 
 class Player {
 public:
-	bool quit = false;
 	bool Alive = true;
 	bool Attacking = false;
 	float ImageX = 72.0f;
@@ -20,9 +19,13 @@ public:
 	float MaxHealth = 100.0f;
 	float healthMultiplier = 1.0f;
 	float attackMultiplier = 1.0f;
+	int playerPath = -1;
+	int pathProgress = -1;
 	bool CanMove = true;
 	bool CanJump = true;
-	void handleInput(Player &player, int money, int health, int path, int progress);
+	void updatePlayer();
+	void setupPlayer(Player& player, int money, int health, int path, int progress);
+	void cleansePlayer();
 	void ActivateKnockback(int x, int y);
 	void adjustMoney();
 	void takeDamage(int damage);
@@ -36,5 +39,9 @@ public:
 		healthMultiplier += deltaHp;
 	}
 	void addItemToInventory(s_item item);
+	void openInventoryinSellMode();
+	void freezePlayerInput();
+	void unfreezePlayerInput();
+	bool inventoryToggled = false;
 };
 #endif
