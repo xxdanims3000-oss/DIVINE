@@ -104,6 +104,7 @@ bool gamepadInitialized = false;
 bool debug_mode_state = false;
 SDL_Texture* currentLoadedSurface = nullptr;
 SDL_Color color = { 255, 255, 255 };
+SDL_Color tt_color = { 0, 255, 0 };
 SDL_FRect destRect = {};
 #pragma endregion
 
@@ -181,7 +182,7 @@ void inventoryButtonHovering(float MouseX, float MouseY) {
 		if (SARFL_tools::pointInRect(MouseX, MouseY, inv_button->dest)) {
 			s_text* text = UIH.getText(mouse_sell_text_id);
 			int price = std::get<1>(button).price;
-			ARFL.replaceTextureMemory("Mouse Sell Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, (std::to_string(price) + " tin coins").c_str(), strlen((std::to_string(price) + " tin coins").c_str()), color)));
+			ARFL.replaceTextureMemory("Mouse Sell Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, (std::to_string(price) + " tin coins").c_str(), strlen((std::to_string(price) + " tin coins").c_str()), tt_color)));
 			text->t_text = ARFL.findTextureMemory("Mouse Sell Text");
 			ARFL.addTextToRenderList(*text);
 		} 

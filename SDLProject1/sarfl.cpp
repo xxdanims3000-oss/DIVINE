@@ -197,7 +197,6 @@ void sarfl_arfl::renderAll() {
 			SDL_RenderFillRect(renderer, &t_display_dest);
 			SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 		}
-		SDL_RenderTexture(renderer, textblock.first.t_text, t_src, &t_display_dest);
 	}
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	SDL_RenderPresent(renderer);
