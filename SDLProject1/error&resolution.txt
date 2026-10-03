@@ -1,0 +1,5 @@
+EOS:don't run in the Output console OR add "with open(..., ...) as 'f'"
+Null:Dangling pointer
+cascading errors:Look for a file that isn't compiling, that file contains a fatal error stopping the .h from compiling. Fix it.
+laggy game:textures changing too much, use a sprite atlas/sheet and a src rect
+Build log saying something was already defined in another file:Two headers are linking each other. If one only needs a class instance of the other instead of actual values, get rid of the include and add "class ...;"

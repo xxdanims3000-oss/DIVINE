@@ -67,7 +67,7 @@ void Shopkeeper::renderDialogue() {
 					button2 = UIH.getButton(current_dialogue.choice2);
 					button2->render = true;
 				}
-				SDL_Surface* dialogueTextSurf = TTF_RenderText_Blended(font, current_dialogue.text, strlen(current_dialogue.text), { 255, 255, 255 });
+				SDL_Surface* dialogueTextSurf = TTF_RenderText_Blended_Wrapped(font, current_dialogue.text, strlen(current_dialogue.text), { 255, 255, 255 }, SCREENWIDTH - 104);
 				ARFL.replaceTextureMemory("Shopkeeper dialogue", "", SDL_CreateTextureFromSurface(renderer, dialogueTextSurf));
 				SDL_DestroySurface(dialogueTextSurf);
 				s_text* text = UIH.getText(dialogue_text_id);
@@ -138,12 +138,12 @@ void Shopkeeper::setupShop() {
 	containerDest.h = 200;
 	containerDest.x = SCREENWIDTH / 4 - 100;
 	containerDest.y = SCREENHEIGHT / 2;
-	dialogue_container_id = UIH.addContainer({ 0 }, containerDest, { {{containerDest.x + 4.0f, containerDest.y + 4, containerDest.w - 2.0f, containerDest.h - 27.0f}, TEXT}, {{containerDest.x + 4.0f, containerDest.y + containerDest.h - 2.0f, 102.0f, 25.0f}, BUTTON}, { { containerDest.x + 106.0f, containerDest.y + containerDest.h - 2.0f, 102.0f, 25.0f }, BUTTON } }, "SecondaryHB", NONE, true);
+	dialogue_container_id = UIH.addContainer({ 0 }, containerDest, { {{containerDest.x + 4.0f, containerDest.y + 6, containerDest.w - 2.0f, containerDest.h - 27.0f}, TEXT}, {{containerDest.x + 4.0f, containerDest.y + containerDest.h - 2.0f, 102.0f, 25.0f}, BUTTON}, { { containerDest.x + 106.0f, containerDest.y + containerDest.h - 2.0f, 102.0f, 25.0f }, BUTTON } }, "SecondaryHB", NONE, true);
 	sellButton = UIH.addButton({ {0}, {0}, MIDDLE, dialogue_container_id, 0, SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Sell", strlen("Sell"), {255, 255, 255})), {}, [this]() { this->Sell(); } , true, {0, 0, 0}, false, true }, dialogue_container_id, 1);
 	continueButton = UIH.addButton({ {0}, {0}, MIDDLE, dialogue_container_id, 0, SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Continue", strlen("Continue"), {255, 255, 255})), {}, [this]() { this->Continue(); }, true, {0, 0, 0}, false, true }, dialogue_container_id, 2);
 	ARFL.allocateTextureMemory("Shopkeeper dialogue", "", nullptr);
 	ARFL.allocateTextureMemory("Shopkeeper", "assets/NPCs/Gimp/Gimp-Design.png");
-	dialogue_text_id = UIH.addText({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Shopkeeper dialogue"), false, {}, true }, dialogue_container_id, 0);
+	dialogue_text_id = UIH.addText({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Shopkeeper dialogue"), false, {}, true }, dialogue_container_id, 0, false);
 	dialogue = { {"Opening Dialogue 1", {"Oh, hello traveler. I've never seen somebody like you...", continueButton, -1}}, {"Opening Dialogue 2", {"Sorry if that came off as hostile, I'm Gimp, a local merchant. If you want to buy resources to get you through this rather treacherous land, or just sell what you pick up among your travels, I'm the person you need!", continueButton, -1}}, {"Shop Query", {"How may I assist you?", sellButton}}, {"Closing dialogue", {"Thanks for shopping! Please come again!", continueButton, -1}}};
 	dialogueSequences = { {"Opening", {{0, "Opening Dialogue 1"}, {1, "Opening Dialogue 2"}, {2, "Shop Query"}}}, {"Shop Query", {{0, "Shop Query"}}}, {"Closing", {{0, "Closing dialogue"}}}};
 }

@@ -18,6 +18,13 @@ struct saveStruct {
 	std::vector<std::pair<std::string, int>> items = {};
 };
 
+class exitScreen {
+	private:
+
+	public:
+
+};
+
 const int MAX_ENEMIES = 10;
 class GameHandler {
 public:
@@ -98,6 +105,8 @@ public:
 	std::pair<bool, int> CheckForPlayerPlatformOverlapX(SDL_FRect dest, bool NeedsHalved);
 
 	std::pair<bool, int> CheckForMiscPlatformOverlapX(SDL_FRect dest, bool NeedsHalved, bool flipped);
+
+	bool CheckForMiscPlatformOverlap(SDL_FRect MDest);
 
 	std::pair<bool, int> TouchingRightEdge(SDL_FRect PdestRect);
 

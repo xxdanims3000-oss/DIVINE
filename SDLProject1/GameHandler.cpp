@@ -161,6 +161,7 @@ struct DecorStruct {
 	float yOffset = 0.0f;
 	int ID = -1;
 	int e_ID = -1;
+	float item_yOffset = 0.0f;
 };
 std::map<int, DecorStruct> decoration_index = {};
 std::map<std::string, s_item> item_index = {};
@@ -414,7 +415,7 @@ void setMaps() {
 	crystalBundle.dest = { 0, 0, 25, 25 };
 	crystalBundle.price = 20;
 	crystalBundle.src = { 0 };
-	decoration_index.insert({ 1, {ARFL.findTextureMemory("Crystal1"), ARFL.findTextureMemory("Crystal1Broken"), true, crystalBundle, 1, 100, 100, 0, 35, 1, 0 } });
+	decoration_index.insert({ 1, {ARFL.findTextureMemory("Crystal1"), ARFL.findTextureMemory("Crystal1Broken"), true, crystalBundle, 1, 64, 64, 0, 0, 1, 0, 66 } });
 	item_index.insert({ "CrystalBundle", crystalBundle });
 }
 
@@ -464,7 +465,7 @@ void allocateTextureMemoryOnStart() {
 	ARFL.allocateTextureMemory("fore1-2", "assets/foregrounds/foregroundTC1-2.png");
 	ARFL.allocateTextureMemory("back1-2", "assets/backgrounds/BackTC1-2.png");
 	ARFL.allocateTextureMemory("foreTC", "assets/foregrounds/foregroundTCGeneric.png");
-	ARFL.allocateTextureMemory("backTC", "assets/backgrounds/BackgroundTCGeneric.png");
+	ARFL.allocateTextureMemory("backTC", "assets/backgrounds/TC_background_generic.png");
 	ARFL.allocateTextureMemory("back1-3", "assets/backgrounds/BackgroundTC1-3.png");
 	ARFL.allocateTextureMemory("fore1-3", "assets/foregrounds/foregroundTC1-3.png");
 	#pragma endregion
@@ -762,6 +763,25 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 	}
 	return std::make_pair(overlapped, bestY);
 }
+
+bool GameHandler::CheckForMiscPlatformOverlap(SDL_FRect MDest) {
+	SDL_FRect new_rect = {};
+	new_rect.x = MDest.x;// -cameraXOffset * 64;
+	new_rect.y = MDest.y;// +cameraYOffset * 64;
+	new_rect.h = MDest.h;
+	new_rect.w = MDest.w;
+
+	bool overlapped = false;
+	for (SDL_FRect dest : PDest) {
+		dest.w = 64;
+		dest.h = 64;
+		if (SDL_HasRectIntersectionFloat(&new_rect, &dest)) {
+			overlapped = true;
+		}
+	}
+
+	return overlapped;
+}
 #pragma endregion
 
 #pragma region LEVEL, READING, & CREATION
@@ -933,7 +953,7 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 			}
 
 		}
-		else if (all_levels.find(level) != all_levels.end()) {
+		else if (all_levels.find(level) == all_levels.end()) {
 			std::cout << "ERROR FINDING " << level << " IN ALL_LEVELS!\n";
 		}
 		break;
@@ -953,7 +973,7 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 			}
 
 		}
-		else if (all_levels.find(level) != all_levels.end()) {
+		else if (all_levels.find(level) == all_levels.end()) {
 			std::cout << "ERROR FINDING " << level << " IN ALL_LEVELS!\n";
 		}
 		break;
@@ -1495,7 +1515,7 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 			if (decor.breakable && !decor.broken) {
 				SDL_FRect decorRect = {0};
 				decorRect.x = decor.x - cameraXOffset * 64 + decoration_index[decor.d_id].xOffset;
-				decorRect.y = decor.y + cameraYOffset * 64 - decoration_index[decor.d_id].yOffset + 100;
+				decorRect.y = decor.y + cameraYOffset * 64 - decoration_index[decor.d_id].yOffset;
 				decorRect.h = decoration_index[decor.d_id].h;
 				decorRect.w = decoration_index[decor.d_id].w;
 				if (SDL_HasRectIntersectionFloat(&pDest, &decorRect)) {
@@ -1508,7 +1528,7 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 						new_item_pos.w = decor.droppedItem.dest.w;
 						new_item_pos.h = decor.droppedItem.dest.h;
 						new_item_pos.x = decor.x + decoration_index[decor.d_id].xOffset;
-						new_item_pos.y = decor.y - decoration_index[decor.d_id].yOffset + 100 - new_item_pos.h;
+						new_item_pos.y = decor.y - new_item_pos.h + decoration_index[decor.d_id].item_yOffset;
 						decor.droppedItem.dest = new_item_pos;
 						s_item new_item;
 						new_item.dest = new_item_pos;
@@ -1575,7 +1595,7 @@ void GameHandler::GameUpdate(darkMatter& darkmatter, Player& player) {
 		if (!levelLoading) {
 			darkmatter.updateAttack(player);
 			PS.UpdateParticlePositions();
-			for (size_t i = 0; i < enemies.size(); /* no ++i here */) {
+			for (size_t i = 0; i < enemies.size();) {
 				if (!enemies[i].enemy) {
 					++i;
 					continue;
@@ -1678,6 +1698,7 @@ void sarfl_core::gameSetup() {
 	SARFL_globals::gameHandler.playergame.setupPlayer(SARFL_globals::gameHandler.playergame, money, health, path, progress);
 	HealthBar.Setup(SARFL_globals::gameHandler.playergame.PlayerHealth, SARFL_globals::gameHandler.playergame.MaxHealth);
 	shopkeeper.setupShop();
+	TTF_SetFontWrapAlignment(font, TTF_HORIZONTAL_ALIGN_CENTER);
 }
 
 void sarfl_core::gameClose() {

@@ -22,6 +22,7 @@ float last_size_multiplier = -0.05f;
 
 #pragma region ARFL
 void sarfl_arfl::renderAll() {
+	auto [Na, Nb, MouseX, MouseY] = SCore.mouseDown(true);
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	SDL_RenderClear(renderer);
 	sortVectorByZIndex(texturesToLoad);
@@ -178,11 +179,32 @@ void sarfl_arfl::renderAll() {
 			container.first->state = CLOSED;
 		}
 	}
+	for (auto& textblock : textsToLoad) {
+		const SDL_FRect* t_src = (textblock.first.src.w == 0.0f && textblock.first.src.h == 0.0f)
+			? NULL
+			: &textblock.first.src;
+		SDL_FRect t_display_dest = textblock.first.dest;
+		t_display_dest.x = MouseX.value() + 5;
+		t_display_dest.y = MouseY.value() - 10;
+		SDL_GetTextureSize(ARFL.findTextureMemory(ARFL.getTextureName(textblock.first.t_text)), &t_display_dest.w, &t_display_dest.h);
+		std::cout << "X = " << t_display_dest.x << " Y = " << t_display_dest.y << " W = " << t_display_dest.w << " H = " << t_display_dest.h << std::endl;
+		if (t_display_dest.w > textblock.first.dest.w) { t_display_dest.w = textblock.first.dest.w; }
+		if (t_display_dest.h > textblock.first.dest.h) { t_display_dest.h = textblock.first.dest.h; }
+		t_display_dest.w /= 2;
+		t_display_dest.h /= 2;
+		if (textblock.first.showBackground) {
+			SDL_SetRenderDrawColor(renderer, textblock.first.backgroundColor.r, textblock.first.backgroundColor.g, textblock.first.backgroundColor.b, textblock.first.backgroundColor.a);
+			SDL_RenderFillRect(renderer, &t_display_dest);
+			SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+		}
+		SDL_RenderTexture(renderer, textblock.first.t_text, t_src, &t_display_dest);
+	}
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	SDL_RenderPresent(renderer);
 	texturesToLoad.clear();
 	frectsToLoad.clear();
 	containersToLoad.clear();
+	textsToLoad.clear();
 	highlightsToLoad.clear();
 	return;
 }
@@ -310,47 +332,48 @@ int sarfl_uihandler::addButton(s_button temp_struct, int container_id, int wante
 	return new_button.personalID;
 }
 
-int sarfl_uihandler::addText(s_text temp_text, int container_id, int wanted_pos_id) {
+int sarfl_uihandler::addText(s_text temp_text, int container_id, int wanted_pos_id, bool free_float) {
 	// create a new text instance so we can change values for a more accurate text design for the text vector
 	s_text new_text = temp_text;
-	// get a container instance so we can get the necessary information for the text
-	s_container wanted_cont = {};
-	// find container
-	for (auto& container : containers) {
-		if (container.id == container_id) {
-			wanted_cont = container;
-			new_text.containerID = container.id;
-			break;
+	if (!free_float) {
+		// get a container instance so we can get the necessary information for the text
+		s_container wanted_cont = {};
+		// find container
+		for (auto& container : containers) {
+			if (container.id == container_id) {
+				wanted_cont = container;
+				new_text.containerID = container.id;
+				break;
+			}
 		}
-	}
-	// this checks if the container wasn't found
-	if (wanted_cont.dest.h == 0) {
-		std::cout << "ERROR: CONTAINER DOES NOT EXIST!\n";
-		return -1;
-	}
-	// create a new dest FRect so the text can be in the correct position on render
-	SDL_FRect new_dest = new_text.dest;
-	// !IMPORTANT! make sure the container actually has a valid position!
-	if (wanted_cont.available_positions.find(wanted_pos_id) != wanted_cont.available_positions.end()) {
-		// make sure the position does support texts
-		if (wanted_cont.available_positions[wanted_pos_id].second != TEXT) {
-			std::cout << "ERROR: POSITION IS NOT CORRECT!";
+		// this checks if the container wasn't found
+		if (wanted_cont.dest.h == 0) {
+			std::cout << "ERROR: CONTAINER DOES NOT EXIST!\n";
 			return -1;
 		}
-		// set x and y values to the position's x and y values.
-		SDL_FRect pos = wanted_cont.available_positions[wanted_pos_id].first;
-		new_dest.x = pos.x;
-		new_dest.y = pos.y;
-		new_dest.w = pos.w;
-		new_dest.h = pos.h;
-
-		new_text.personalID = texts.size();
+		// create a new dest FRect so the text can be in the correct position on render
+		SDL_FRect new_dest = new_text.dest;
+		// !IMPORTANT! make sure the container actually has a valid position!
+		if (wanted_cont.available_positions.find(wanted_pos_id) != wanted_cont.available_positions.end()) {
+			// make sure the position does support texts
+			if (wanted_cont.available_positions[wanted_pos_id].second != TEXT) {
+				std::cout << "ERROR: POSITION IS NOT CORRECT!";
+				return -1;
+			}
+			// set x and y values to the position's x and y values.
+			SDL_FRect pos = wanted_cont.available_positions[wanted_pos_id].first;
+			new_dest.x = pos.x;
+			new_dest.y = pos.y;
+			new_dest.w = pos.w;
+			new_dest.h = pos.h;
+		}
+		else {
+			// we cannot make a text if it does not have a position
+			return -1;
+		}
+		new_text.dest = new_dest;
 	}
-	else {
-		// we cannot make a text if it does not have a position
-		return -1;
-	}
-	new_text.dest = new_dest;
+	new_text.personalID = texts.size();
 	texts.push_back(new_text);
 	return new_text.personalID;
 }

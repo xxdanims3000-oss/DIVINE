@@ -170,7 +170,7 @@ public:
 	
 	int addButton(s_button temp_struct, int container_id, int wanted_pos_id);
 
-	int addText(s_text temp_text, int container_id, int wanted_pos_id);
+	int addText(s_text temp_text, int container_id, int wanted_pos_id, bool free_float);
 
 	void handleButtonClick(float mouseX, float mouseY, int buttonId) {
 		s_button* target_button = nullptr;
@@ -320,6 +320,10 @@ class sarfl_arfl {
 			}
 		}
 
+		void addTextToRenderList(s_text& text) {
+			textsToLoad.push_back({ text, MIDDLE });
+		}
+
 		// render everything queued. This is the R of ARFL.
 		void renderAll();
 
@@ -364,6 +368,7 @@ class sarfl_arfl {
 		std::vector<std::pair<textureStruct, z_layers>> texturesToLoad;
 		std::vector<std::pair<frectStruct, z_layers>> frectsToLoad;
 		std::vector<std::pair<s_container*, z_layers>> containersToLoad;
+		std::vector<std::pair<s_text, z_layers>> textsToLoad;
 		std::map<SDL_Texture*, highlightStruct> highlightsToLoad;
 		// these two maps are so that all allocated memory and things are in one place. Very efficient!
 		std::unordered_map<std::string, SDL_Texture*> textures;

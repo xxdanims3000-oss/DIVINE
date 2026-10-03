@@ -49,8 +49,23 @@ void darkMatter::initiateAttack(SDL_FRect playerDest, bool Pflipped, int Pdamage
 }
 
 void darkMatter::updateAttack(Player& player) {
+	lifetime += delta_time;
+	if (lifetime * 60 > lifetimer1 && lifetimer1 != -1) {
+		if (lifetimer2 == -1) {
+			player.attackFinished();
+			DMdest = { 0 };
+		}
+		else if (lifetime * 60 > lifetimer2) {
+			player.attackFinished();
+			DMdest = { 0 };
+		}
+	}
 	if (DMdest.h != 0.0f) {
-		lifetime += delta_time;
+		SDL_FRect visual_dest = DMdest;
+		visual_dest.y = DMdest.y + 70;
+		if (SARFL_globals::gameHandler.CheckForMiscPlatformOverlap(DMdest) && lifetime > delta_time * 10) {
+			DMdest = { 0 };
+		}
 		if (DMdestination.h != 0.0f) {
 			if (DMdest.x > DMdestination.x) {
 				DMdest.x -= 600.0f * delta_time;
@@ -120,12 +135,14 @@ void darkMatter::updateAttack(Player& player) {
 			}
 		}
 		else {
+			player.attackFinished();
 			DMdest = { 0 };
 			return;
 		}
 	}
 	else {
 		player.attackFinished();
+		DMdest = { 0 };
 		return;
 	}
 }

@@ -53,6 +53,10 @@ bool step_particles_emitted = false;
 bool can_update_y = true;
 const int screenTopThreshold = 100;
 
+// Mouse GUI
+int mouse_container_id = -1;
+int mouse_sell_text_id = -1;
+
 // inventory
 std::vector<std::tuple<int, s_item, int, int>> inv_buttons = {};
 std::vector<std::tuple<int, int>> inv_quants = {};
@@ -135,6 +139,7 @@ void Player::takeDamage(int damage) {
 void Player::openInventoryinSellMode() {
 	sellMode = true;
 	inventoryToggled = true;
+	std::cout << "Selling!\n";
 }
 
 void inventoryButtonClicked() {
@@ -168,6 +173,19 @@ void inventoryButtonClicked() {
 		}
 	}
 	return;
+}
+
+void inventoryButtonHovering(float MouseX, float MouseY) {
+	for (auto& button : inv_buttons) {
+		s_button* inv_button = UIH.getButton(std::get<0>(button));
+		if (SARFL_tools::pointInRect(MouseX, MouseY, inv_button->dest)) {
+			s_text* text = UIH.getText(mouse_sell_text_id);
+			int price = std::get<1>(button).price;
+			ARFL.replaceTextureMemory("Mouse Sell Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, (std::to_string(price) + " tin coins").c_str(), strlen((std::to_string(price) + " tin coins").c_str()), color)));
+			text->t_text = ARFL.findTextureMemory("Mouse Sell Text");
+			ARFL.addTextToRenderList(*text);
+		} 
+	}
 }
 
 void Player::attackFinished() {
@@ -251,10 +269,12 @@ void Player::setupPlayer(Player& player, int money, int health, int path, int pr
 	// Surface -> Texture
 	ARFL.allocateTextureMemory("None inventory string", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "No item", strlen("No item"), color)));
 	ARFL.allocateTextureMemory("Zero inventory quantity", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "0", strlen("0"), color)));
+	ARFL.allocateTextureMemory("Mouse Sell Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "0 tin coins", strlen("0 tin coins"), color)));
 	inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255}, true, true }, inventory_container_id, 0), {}, 0, 0 });
 	inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255}, true, true }, inventory_container_id, 1), {}, 0, 0 });
-	inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}, false}, inventory_container_id, 2), 0 });
-	inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}, false}, inventory_container_id, 3), 0 });
+	inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}, false}, inventory_container_id, 2, false), 0 });
+	inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}, false}, inventory_container_id, 3, false), 0 });
+	mouse_sell_text_id = UIH.addText({ {0}, {0, 0, 9999, 9999}, MIDDLE, 0, 0, ARFL.findTextureMemory("Mouse Sell Text"), false, {155, 155, 155, 255}, false }, -1, 0, true);
 	std::get<3>(inv_buttons[0]) = std::get<0>(inv_quants[0]);
 	std::get<3>(inv_buttons[1]) = std::get<0>(inv_quants[1]);
 
@@ -267,6 +287,7 @@ void Player::setupPlayer(Player& player, int money, int health, int path, int pr
 }
 
 void Player::updatePlayer() {
+		auto [leftClick, rightClick, MouseX, MouseY] = SCore.mouseDown(true);
 		Player::PlayerHealth -= healthToNegate;
 		healthToNegate = 0;
 		new_dt = SDL_GetPerformanceCounter();
@@ -384,8 +405,6 @@ void Player::updatePlayer() {
 							CanJump = false;
 						}
 					}
-
-					auto[leftClick, rightClick, MouseX, MouseY] = SCore.mouseDown(true);
 
 					if (leftClick && inventoryToggled) {
 						for (auto& inv_button : inv_buttons)
@@ -937,6 +956,9 @@ void Player::updatePlayer() {
 				else {
 					ARFL.addContainerToRenderList(inventory_container_id, MIDDLE, false, true);
 					CanMove = true;
+				}
+				if (sellMode) {
+					inventoryButtonHovering(MouseX.value(), MouseY.value());
 				}
 				if (attackCooldown > 0 && !Attacking) {
 					attackCooldown -= delta_time;

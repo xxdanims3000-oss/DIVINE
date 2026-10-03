@@ -72,7 +72,7 @@ void Enemy::SetUp(int EnemyID) {
 	else if (EnemyID == 2) {
 		DoesKnockback = false;
 		followThreshold = 150.0f;
-		velocityX = 180;
+		velocityX = 300;
 		hasSpecialAttack = false;
 		damage = 2;
 		animations.na.Dead = {
@@ -140,14 +140,15 @@ void Enemy::StateMachine(const int Frames, const int Frame_Width, const int Fram
 			else {
 				Currentframe++;
 				if (Currentframe >= Frames) {
-					if (this->hurt == true) {
+					if (hurt == true || state == HURT) {
 						this->hurt = false;
+						state = WALKING;
 					}
-					if (CarrotAttacking == true) {
-						CarrotAttacking = false;
+					if (state == ATTACKING) {
+						state = WALKING;
 					}
-					if (specialAttacking == true) {
-						specialAttacking = false;
+					if (state == SPECIALATTACKING) {
+						state = WALKING;
 					}
 					Currentframe = 0;
 				}
@@ -158,22 +159,24 @@ void Enemy::StateMachine(const int Frames, const int Frame_Width, const int Fram
 }
 
 void Enemy::HandleSM(int EnemyID) {
-	if (isDead) {
-		if (Currentframe < 3 - 1) {
-			this->StateMachine(animations.na.Dead.frames, animations.na.Dead.frame_width, animations.na.Dead.frame_height, animations.na.Dead.animation_fp, animations.na.Dead.frame_delay);
-		}
-	}
-	else if (hurt) {
-		this->StateMachine(animations.na.Hurt.frames, animations.na.Hurt.frame_width, animations.na.Hurt.frame_height, animations.na.Hurt.animation_fp, animations.na.Hurt.frame_delay);
-	}
-	else if (CarrotAttacking) {
-		this->StateMachine(animations.sa.Attack.frames, animations.sa.Attack.frame_width, animations.sa.Attack.frame_height, animations.sa.Attack.animation_fp, animations.sa.Attack.frame_delay);
-	}
-	else if (specialAttacking && hasSpecialAttack) {
-		this->StateMachine(animations.sa.specialAttacks[0].animation.frames, animations.sa.specialAttacks[0].animation.frame_width, animations.sa.specialAttacks[0].animation.frame_height, animations.sa.specialAttacks[0].animation.animation_fp, animations.sa.specialAttacks[0].animation.frame_delay);
-	}
-	else {
-		this->StateMachine(animations.na.Walk.frames, animations.na.Walk.frame_width, animations.na.Walk.frame_height, animations.na.Walk.animation_fp, animations.na.Walk.frame_delay);
+	switch (state) {
+		case DEAD:
+			if (Currentframe < 3 - 1) {
+				this->StateMachine(animations.na.Dead.frames, animations.na.Dead.frame_width, animations.na.Dead.frame_height, animations.na.Dead.animation_fp, animations.na.Dead.frame_delay);
+			}
+			break;
+		case HURT:
+			this->StateMachine(animations.na.Hurt.frames, animations.na.Hurt.frame_width, animations.na.Hurt.frame_height, animations.na.Hurt.animation_fp, animations.na.Hurt.frame_delay);
+			break;
+		case ATTACKING:
+			this->StateMachine(animations.sa.Attack.frames, animations.sa.Attack.frame_width, animations.sa.Attack.frame_height, animations.sa.Attack.animation_fp, animations.sa.Attack.frame_delay);
+			break;
+		case SPECIALATTACKING:
+			this->StateMachine(animations.sa.specialAttacks[0].animation.frames, animations.sa.specialAttacks[0].animation.frame_width, animations.sa.specialAttacks[0].animation.frame_height, animations.sa.specialAttacks[0].animation.animation_fp, animations.sa.specialAttacks[0].animation.frame_delay);
+			break;
+		case WALKING:
+			this->StateMachine(animations.na.Walk.frames, animations.na.Walk.frame_width, animations.na.Walk.frame_height, animations.na.Walk.animation_fp, animations.na.Walk.frame_delay);
+			break;
 	}
 }
 
@@ -198,9 +201,14 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 		}
 		DeadCooldown -= delta_time;
 		isDead = true;
+		state = DEAD;
 		if (DeadCooldown <= 0) {
 			Alive = false;
 		}
+	}
+
+	if (hurt && state != DEAD) {
+		state = HURT;
 	}
 
 	SDL_FRect srcRect;
@@ -222,7 +230,7 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 	auto [XOverlapped, XBarrier] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(enemyDest, false, flipped);
 
 	float chaseX = carrotX;
-	float playerX = player.ImageX + xOffset * 64;
+	float playerX = player.ImageX - xOffset * 64;
 
 
 	// Calculate direction
@@ -343,19 +351,19 @@ void Enemy::updateCooldown() {
 void Enemy::handler(SDL_FRect playerRect, bool flipped, Player &player) {
 	tryingToNormalAttack = false;
 	tryingToSpecialAttack = false;
-	if (!hurt) {
+	if (!hurt && state != HURT) {
 		if (hasSpecialAttack) {
 			if (s_attackTimer >= animations.sa.specialAttacks[0].effect.maxCooldown) {
 				tryingToSpecialAttack = true;
 				if (checkForHitPlayerSide(playerRect, flipped, player)) {
-					specialAttacking = true;
+					state = SPECIALATTACKING;
 					s_attackTimer = 0;
 				}
 			}
 			else if (attackTimer >= attackCooldown) {
 				tryingToNormalAttack = true;
 				if (checkForHitPlayerSide(playerRect, flipped, player)) {
-					CarrotAttacking = true;
+					state = ATTACKING;
 					attackTimer = 0;
 				}
 			}
@@ -366,7 +374,7 @@ void Enemy::handler(SDL_FRect playerRect, bool flipped, Player &player) {
 		else if (attackTimer >= attackCooldown) {
 			tryingToNormalAttack = true;
 			if (checkForHitPlayerSide(playerRect, flipped, player)) {
-				CarrotAttacking = true;
+				state = ATTACKING;
 				attackTimer = 0;
 			}
 		}
