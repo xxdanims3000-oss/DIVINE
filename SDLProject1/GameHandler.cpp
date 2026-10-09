@@ -766,13 +766,15 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 
 bool GameHandler::CheckForMiscPlatformOverlap(SDL_FRect MDest) {
 	SDL_FRect new_rect = {};
-	new_rect.x = MDest.x;// -cameraXOffset * 64;
-	new_rect.y = MDest.y;// +cameraYOffset * 64;
+	new_rect.x = MDest.x;
+	new_rect.y = MDest.y;
 	new_rect.h = MDest.h;
 	new_rect.w = MDest.w;
 
 	bool overlapped = false;
 	for (SDL_FRect dest : PDest) {
+		//dest.x += cameraXOffset * 64;
+		//ddest.y -= cameraYOffset * 64;
 		dest.w = 64;
 		dest.h = 64;
 		if (SDL_HasRectIntersectionFloat(&new_rect, &dest)) {

@@ -853,8 +853,7 @@ void Player::updatePlayer() {
 				if (can_update_y) {
 					VelocityY += Gravity * delta_time;
 					mainPlayer.ImageY += VelocityY * delta_time;
-					bool hasPlatformOverlap = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlap(DetectionBox, VelocityY).first;
-					int GroundY = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlap(DetectionBox, VelocityY).second;
+					auto [hasPlatformOverlap, GroundY] = SARFL_globals::gameHandler.CheckForPlayerPlatformOverlap(DetectionBox, VelocityY);
 					if (hasPlatformOverlap && mainPlayer.ImageY > GroundY - DetectionBox.h && mainPlayer.ImageY < GroundY && VelocityY > 0 && !Jumping) {
 						if (GroundY > 0) {
 							mainPlayer.ImageY = GroundY - destRect.h + 1;
@@ -902,7 +901,9 @@ void Player::updatePlayer() {
 						}
 					}
 					else if (mainPlayer.ImageY > GroundY) {
-						VelocityY = 10;
+						mainPlayer.ImageY += (mainPlayer.ImageY - GroundY) / 10;
+						VelocityY = 0;
+						CanJump = false;
 					}
 				}
 

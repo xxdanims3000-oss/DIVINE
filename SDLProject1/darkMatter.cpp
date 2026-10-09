@@ -61,8 +61,6 @@ void darkMatter::updateAttack(Player& player) {
 		}
 	}
 	if (DMdest.h != 0.0f) {
-		SDL_FRect visual_dest = DMdest;
-		visual_dest.y = DMdest.y + 70;
 		if (SARFL_globals::gameHandler.CheckForMiscPlatformOverlap(DMdest) && lifetime > delta_time * 10) {
 			DMdest = { 0 };
 		}
