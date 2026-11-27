@@ -466,12 +466,11 @@ void allocateTextureMemoryOnStart() {
 	#pragma endregion
 
 	#pragma region LEVEL
-	ARFL.allocateTextureMemory("fore1-2", "assets/foregrounds/foregroundTC1-2.png");
-	ARFL.allocateTextureMemory("back1-2", "assets/backgrounds/BackTC1-2.png");
-	ARFL.allocateTextureMemory("foreTC", "assets/foregrounds/foregroundTCGeneric.png");
+	ARFL.allocateTextureMemory("foreTCWide", "assets/foregrounds/TC_foreground_wide.png");
+	ARFL.allocateTextureMemory("foreTC", "assets/foregrounds/TC_foreground_generic.png");
 	ARFL.allocateTextureMemory("backTC", "assets/backgrounds/TC_background_generic.png");
-	ARFL.allocateTextureMemory("back1-3", "assets/backgrounds/BackgroundTC1-3.png");
-	ARFL.allocateTextureMemory("fore1-3", "assets/foregrounds/foregroundTC1-3.png");
+	ARFL.allocateTextureMemory("backTCTall", "assets/backgrounds/TC_background_tall.png");
+	ARFL.allocateTextureMemory("foreTCTall", "assets/foregrounds/TC_foreground_tall.png");
 	#pragma endregion
 }
 

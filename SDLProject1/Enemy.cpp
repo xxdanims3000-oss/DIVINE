@@ -230,13 +230,12 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 
 		auto [XOverlapped, XBarrier] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(enemyDest, false, flipped);
 
-		float chaseX = carrotX;
-		float playerX = player.ImageX - xOffset * 64;
+		float chaseX = carrotX - xOffset * 64;
 
 
 		// Calculate direction
 		// 1) Intended horizontal step from chase
-		float dx = playerX - chaseX;
+		float dx = player.ImageX - chaseX;
 		int step = 0;
 
 		if (abs(dx) < followThreshold) {
