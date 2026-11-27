@@ -138,9 +138,14 @@ void sarfl_arfl::renderAll() {
 					b_text_dest.y = c_display_dest.y + (localY * container.first->size_multiplier);
 				}
 				if (button.showBackground) {
-					SDL_SetRenderDrawColor(renderer, button.backgroundColor.r, button.backgroundColor.g, button.backgroundColor.b, button.backgroundColor.a);
-					SDL_RenderFillRect(renderer, &b_display_dest);
-					SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+						if (button.backgroundColor.a != 0) {
+							SDL_SetRenderDrawColor(renderer, button.backgroundColor.r, button.backgroundColor.g, button.backgroundColor.b, button.backgroundColor.a);
+							SDL_RenderFillRect(renderer, &b_display_dest);
+							SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+						}
+				}
+				if (button.backgroundImage) {
+					SDL_RenderTexture(renderer, button.backgroundImage, NULL, &b_display_dest);
 				}
 				SDL_RenderTexture(renderer, button.t_text, b_src, &b_text_dest);
 			}

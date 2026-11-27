@@ -100,6 +100,8 @@ int LevelExitTop = 0;
 SDL_FRect levelRight = {};
 SDL_FRect levelLeft = {};
 
+float player_spawn_x, player_spawn_y = 0.0f;
+
 //Platforms
 //int platformNumber = 0;
 bool topPlat = true;
@@ -430,6 +432,8 @@ void allocateTextureMemoryOnStart() {
 	ARFL.allocateTextureMemory("Tinore", "assets/decoration/TinOre.png");
 	ARFL.allocateTextureMemory("TinCoin", "assets/Items/TinCoin.png");
 	ARFL.allocateTextureMemory("SecondaryHB", "assets/UI/HealthBarSecondary.png");
+	ARFL.allocateTextureMemory("Textbox", "assets/UI/TextBox.png");
+	SDL_SetTextureBlendMode(ARFL.findTextureMemory("Textbox"), SDL_BLENDMODE_BLEND);
 	#pragma endregion
 
 	#pragma region PLATFORMS
@@ -763,27 +767,6 @@ std::pair<bool, int> GameHandler::CheckForMiscPlatformYOverlap(SDL_FRect Dest) {
 	}
 	return std::make_pair(overlapped, bestY);
 }
-
-bool GameHandler::CheckForMiscPlatformOverlap(SDL_FRect MDest) {
-	SDL_FRect new_rect = {};
-	new_rect.x = MDest.x;
-	new_rect.y = MDest.y;
-	new_rect.h = MDest.h;
-	new_rect.w = MDest.w;
-
-	bool overlapped = false;
-	for (SDL_FRect dest : PDest) {
-		//dest.x += cameraXOffset * 64;
-		//ddest.y -= cameraYOffset * 64;
-		dest.w = 64;
-		dest.h = 64;
-		if (SDL_HasRectIntersectionFloat(&new_rect, &dest)) {
-			overlapped = true;
-		}
-	}
-
-	return overlapped;
-}
 #pragma endregion
 
 #pragma region LEVEL, READING, & CREATION
@@ -895,8 +878,8 @@ void PManager::ProcessTileCharacter(char tileChar, int x, int y, int verticleOff
 		break;
 	case 'P':
 		if (!surroundingCheck) {
-			playerGame.ImageX = pixelX;
-			playerGame.ImageY = pixelY - 100;
+			player_spawn_x = pixelX;
+			player_spawn_y = pixelY;
 		}
 		break;
 	case '*':
@@ -1465,16 +1448,16 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 					enemies[i].enemy->hurt = true;
 					hit_occured = true;
 					hitType = "enemy";
-					SH.playSFX(1, 0.4f);
+					SH.playSFX(1, 0.4f * SARFL_globals::volumeMultiplier);
 					if (enemies[i].enemyID == enemy_ids.at("Rockapiller")) {
 						std::uniform_int_distribution<> rockapillerSound(1, 2);
 						int rockapiller_sound_id = rockapillerSound(gen);
 						switch (rockapiller_sound_id) {
 						case 1:
-							SH.playSFX(3, 0.4f);
+							SH.playSFX(3, 0.2f * SARFL_globals::volumeMultiplier);
 							break;
 						case 2:
-							SH.playSFX(4, 0.4f);
+							SH.playSFX(4, 0.2f * SARFL_globals::volumeMultiplier);
 							break;
 						}
 					}
@@ -1499,7 +1482,7 @@ std::pair<bool, const char*> GameHandler::CheckForPlayerHit(bool flipped, const 
 			SDL_FRect coinRect = *oreSrc[i];
 			if (SDL_HasRectIntersectionFloat(&oreRect, &pDest)) {
 				OreHealths[i] -= damage;
-				SH.playSFX(6, 1.0f);
+				SH.playSFX(6, 1.0f * SARFL_globals::volumeMultiplier);
 				if (OreHealths[i] <= 0) {
 					ores[i] = nullptr;
 					delete oreSrc[i];
@@ -1564,7 +1547,7 @@ void GameHandler::CheckForCoinOverlap(SDL_FRect* pDest) {
 		if (SDL_HasRectIntersectionFloat(pDest, &adjustedCoinRect) && !coinInst[i]->Invulnerable) {
 			playerGame.adjustMoney();
 			tinCoinsPickedUp++;
-			SH.playSFX(7, 1.0f);
+			SH.playSFX(7, 0.6f * SARFL_globals::volumeMultiplier);
 			Overlapped = true;
 			tinCoins[i] = nullptr;
 			delete coinInst[i];
@@ -1697,7 +1680,7 @@ void sarfl_core::gameUpdate() {
 
 void sarfl_core::gameSetup() {
 	auto [money, health, path, progress] = SARFL_globals::gameHandler.GameStart();
-	SARFL_globals::gameHandler.playergame.setupPlayer(SARFL_globals::gameHandler.playergame, money, health, path, progress);
+	SARFL_globals::gameHandler.playergame.setupPlayer(SARFL_globals::gameHandler.playergame, money, health, path, progress, player_spawn_x, player_spawn_y);
 	HealthBar.Setup(SARFL_globals::gameHandler.playergame.PlayerHealth, SARFL_globals::gameHandler.playergame.MaxHealth);
 	shopkeeper.setupShop();
 	TTF_SetFontWrapAlignment(font, TTF_HORIZONTAL_ALIGN_CENTER);

@@ -186,7 +186,7 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 	}
 
 	HandleSM(EnemyID);
-	
+
 	if (HurtCooldown > 0) {
 		HurtCooldown -= delta_time;
 	}
@@ -225,58 +225,60 @@ void Enemy::handleCarrot(int groundY, int Gravity, Player &player, int EnemyID, 
 
 	enemyDest = destRect;
 
-	// Initialize destRect before using it
+	if (!SARFL_globals::paused) {
+		// Initialize destRect before using it
 
-	auto [XOverlapped, XBarrier] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(enemyDest, false, flipped);
+		auto [XOverlapped, XBarrier] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(enemyDest, false, flipped);
 
-	float chaseX = carrotX;
-	float playerX = player.ImageX - xOffset * 64;
+		float chaseX = carrotX;
+		float playerX = player.ImageX - xOffset * 64;
 
 
-	// Calculate direction
-	// 1) Intended horizontal step from chase
-	float dx = playerX - chaseX;
-	int step = 0;
+		// Calculate direction
+		// 1) Intended horizontal step from chase
+		float dx = playerX - chaseX;
+		int step = 0;
 
-	if (abs(dx) < followThreshold) {
-		if (dx < -1) {
-			step = -velocityX * delta_time;
-			flipped = false;
+		if (abs(dx) < followThreshold) {
+			if (dx < -1) {
+				step = -velocityX * delta_time;
+				flipped = false;
+			}
+			else if (dx > 1) {
+				step = velocityX * delta_time;
+				flipped = true;
+			}
 		}
-		else if (dx > 1) {
-			step = velocityX * delta_time;
-			flipped = true;
+		else {
+			step = 0;
 		}
-	}
-	else {
-		step = 0;
-	}
-	// 2) Build a probe at the next position on the facing side
-	SDL_FRect probe = enemyDest;          // current world-space rect
-	probe.x = carrotX + step;             // test next X
-	probe.y = carrotY;
+		// 2) Build a probe at the next position on the facing side
+		SDL_FRect probe = enemyDest;          // current world-space rect
+		probe.x = carrotX + step;             // test next X
+		probe.y = carrotY;
 
-	auto [hit, barrierX] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(probe, false, flipped);
-	if (hit) {
-		barDirection = flipped ? "Right" : "Left";
-		step = 0;                         // block movement into the wall
-	}
-
-	// 3) Apply the (possibly blocked) step
-	if (!isDead) carrotX += step;
-	enemySrc = srcRect;
-
-	velocityY += Gravity * delta_time;
-	carrotY += velocityY * delta_time;
-	bool hasPlatformOverlap = SARFL_globals::gameHandler.CheckForMiscPlatformYOverlap(enemyDest).first;
-	int GroundY = SARFL_globals::gameHandler.CheckForMiscPlatformYOverlap(enemyDest).second;
-	if (hasPlatformOverlap) {
-		if (GroundY > 0 && GroundY > carrotY) {
-			carrotY = GroundY - destRect.h + 15;
+		auto [hit, barrierX] = SARFL_globals::gameHandler.CheckForMiscPlatformOverlapX(probe, false, flipped);
+		if (hit) {
+			barDirection = flipped ? "Right" : "Left";
+			step = 0;                         // block movement into the wall
 		}
-		else if (GroundY <= carrotY) {
-			velocityY = 0;
-			carrotY = destRect.y;
+
+		// 3) Apply the (possibly blocked) step
+		if (!isDead) carrotX += step;
+		enemySrc = srcRect;
+
+		velocityY += Gravity * delta_time;
+		carrotY += velocityY * delta_time;
+		bool hasPlatformOverlap = SARFL_globals::gameHandler.CheckForMiscPlatformYOverlap(enemyDest).first;
+		int GroundY = SARFL_globals::gameHandler.CheckForMiscPlatformYOverlap(enemyDest).second;
+		if (hasPlatformOverlap) {
+			if (GroundY > 0 && GroundY > carrotY) {
+				carrotY = GroundY - destRect.h + 15;
+			}
+			else if (GroundY <= carrotY) {
+				velocityY = 0;
+				carrotY = destRect.y;
+			}
 		}
 	}
 }

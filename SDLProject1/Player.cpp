@@ -66,6 +66,11 @@ bool inv_button_state = false;
 bool inventoryTogglable = true;
 int inventory_container_id = -1;
 
+int pause_screen_container_id = -1;
+std::vector<int> pause_screen_buttons = {};
+int pause_screen_volume_id = -1;
+bool paused = false;
+
 // Health
 int Alive = true;
 int healthToNegate = 0;
@@ -129,6 +134,16 @@ void Player::unfreezePlayerInput() {
 	inventoryTogglable = true;
 }
 
+void Player::freezePlayerMovement() {
+	this->CanMove = false;
+	this->CanJump = false;
+}
+
+void Player::unfreezePlayerMovement() {
+	this->CanMove = true;
+	this->CanJump = true;
+}
+
 void Player::adjustMoney() {
 	Money++;
 }
@@ -177,6 +192,7 @@ void inventoryButtonClicked() {
 }
 
 void inventoryButtonHovering(float MouseX, float MouseY) {
+	bool hovering = false;
 	for (auto& button : inv_buttons) {
 		s_button* inv_button = UIH.getButton(std::get<0>(button));
 		if (SARFL_tools::pointInRect(MouseX, MouseY, inv_button->dest)) {
@@ -184,9 +200,55 @@ void inventoryButtonHovering(float MouseX, float MouseY) {
 			int price = std::get<1>(button).price;
 			ARFL.replaceTextureMemory("Mouse Sell Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, (std::to_string(price) + " tin coins").c_str(), strlen((std::to_string(price) + " tin coins").c_str()), tt_color)));
 			text->t_text = ARFL.findTextureMemory("Mouse Sell Text");
+			text->render = true;
+			float textW, textH;
+			SDL_GetTextureSize(ARFL.findTextureMemory("Mouse Sell Text"), &textW, &textH);
+			SDL_FRect tooltip_dest;
+			tooltip_dest.h = textH / 2;
+			tooltip_dest.w = textW / 2;
+			tooltip_dest.x = MouseX + textW / 9;
+			tooltip_dest.y = MouseY;
+			text->dest = tooltip_dest;
 			ARFL.addTextToRenderList(*text);
+			hovering = true;
 		} 
 	}
+
+	if (!hovering) {
+		s_text* text = UIH.getText(mouse_sell_text_id);
+		text->render = false;
+	}
+}
+
+void unpause() {
+	SARFL_globals::paused = false;
+	SARFL_globals::gameHandler.playergame.unfreezePlayerMovement();
+}
+
+void exitGame() {
+	quit = true;
+}
+
+void lowerVolume() {
+	SARFL_globals::volumeMultiplier -= 0.05f;
+	SARFL_globals::volumeMultiplier = std::clamp(SARFL_globals::volumeMultiplier, 0.0f, 1.0f);
+	std::cout << "Volume multiplier: " << SARFL_globals::volumeMultiplier << std::endl;
+	s_text* volume_text = UIH.getText(pause_screen_volume_id);
+	std::string volume_string = std::to_string(SARFL_globals::volumeMultiplier);
+	std::string mod_volume_string = volume_string.substr(0, 4);
+	ARFL.replaceTextureMemory("Volume Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended_Wrapped(font, mod_volume_string.c_str(), strlen(mod_volume_string.c_str()), color, 50)));
+	volume_text->t_text = ARFL.findTextureMemory("Volume Text");
+}
+
+void raiseVolume() {
+	SARFL_globals::volumeMultiplier += 0.05f;
+	SARFL_globals::volumeMultiplier = std::clamp(SARFL_globals::volumeMultiplier, 0.0f, 1.0f);
+	std::cout << "Volume multiplier: " << SARFL_globals::volumeMultiplier << std::endl;
+	s_text* volume_text = UIH.getText(pause_screen_volume_id);
+	std::string volume_string = std::to_string(SARFL_globals::volumeMultiplier);
+	std::string mod_volume_string = volume_string.substr(0, 4);
+	ARFL.replaceTextureMemory("Volume Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended_Wrapped(font, mod_volume_string.c_str(), strlen(mod_volume_string.c_str()), color, 50)));
+	volume_text->t_text = ARFL.findTextureMemory("Volume Text");
 }
 
 void Player::attackFinished() {
@@ -233,7 +295,7 @@ void Player::addItemToInventory(s_item item) {
 
 #pragma region PLAYER FUNCTIONS
 
-void Player::setupPlayer(Player& player, int money, int health, int path, int progress) {
+void Player::setupPlayer(Player& player, int money, int health, int path, int progress, float spawnX, float spawnY) {
 	Player::Attacking = false;
 	PlayerHealth = health;
 
@@ -271,11 +333,22 @@ void Player::setupPlayer(Player& player, int money, int health, int path, int pr
 	ARFL.allocateTextureMemory("None inventory string", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "No item", strlen("No item"), color)));
 	ARFL.allocateTextureMemory("Zero inventory quantity", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "0", strlen("0"), color)));
 	ARFL.allocateTextureMemory("Mouse Sell Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "0 tin coins", strlen("0 tin coins"), color)));
-	inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255}, true, true }, inventory_container_id, 0), {}, 0, 0 });
-	inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255}, true, true }, inventory_container_id, 1), {}, 0, 0 });
+	ARFL.allocateTextureMemory("Unpause Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Unpause", strlen("Unpause"), color)));
+	ARFL.allocateTextureMemory("Close Game Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Close Game", strlen("Close Game"), color)));
+	ARFL.allocateTextureMemory("Lower Volume Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended_Wrapped(font, "<", strlen("<"), color, SCREENWIDTH - 104)));
+	ARFL.allocateTextureMemory("Raise Volume Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended_Wrapped(font, ">", strlen(">"), color, SCREENWIDTH - 104)));
+	ARFL.allocateTextureMemory("Volume Text", "", SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "1.00", strlen("1.00"), color)));
+	inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255}, true, true, ARFL.findTextureMemory("Textbox") }, inventory_container_id, 0), {}, 0, 0 });
+	inv_buttons.push_back({ UIH.addButton({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("None inventory string"), {}, inventoryButtonClicked, true, {155, 155, 155, 255}, true, true, ARFL.findTextureMemory("Textbox") }, inventory_container_id, 1), {}, 0, 0 });
 	inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}, false}, inventory_container_id, 2, false), 0 });
 	inv_quants.push_back({ UIH.addText({{0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Zero inventory quantity"), false, {155, 155, 155, 255}, false}, inventory_container_id, 3, false), 0 });
 	mouse_sell_text_id = UIH.addText({ {0}, {0, 0, 9999, 9999}, MIDDLE, 0, 0, ARFL.findTextureMemory("Mouse Sell Text"), false, {155, 155, 155, 255}, false }, -1, 0, true);
+	pause_screen_container_id = UIH.addContainer({ 0 }, { 0, 0, SCREENWIDTH, SCREENHEIGHT }, { { { SCREENWIDTH / 2 - 50, SCREENHEIGHT / 3, 100, 50 }, BUTTON },{ { SCREENWIDTH / 2 - 50, SCREENHEIGHT / 2, 100, 50 }, BUTTON },{ {SCREENWIDTH / 2 - 75, SCREENHEIGHT / 2 + 50, 50, 50}, BUTTON },{ { SCREENWIDTH / 2 + 25, SCREENHEIGHT / 2 + 50, 50, 50}, BUTTON },{ { SCREENWIDTH / 2 - 25, SCREENHEIGHT / 2 + 50, 50, 50 }, TEXT } }, "SecondaryHB", EASE, true);
+	pause_screen_buttons.push_back(UIH.addButton({ { 0 },{ 0 }, MIDDLE, 0, 0, ARFL.findTextureMemory("Unpause Text"),{}, unpause, true,{ 155, 155, 155, 255 }, true, true, ARFL.findTextureMemory("Textbox") }, pause_screen_container_id, 0));
+	pause_screen_buttons.push_back(UIH.addButton({ { 0 },{ 0 }, MIDDLE, 0, 0, ARFL.findTextureMemory("Close Game Text"),{}, exitGame, true,{ 155, 155, 155, 255 }, true, true, ARFL.findTextureMemory("Textbox")}, pause_screen_container_id, 1));
+	pause_screen_buttons.push_back(UIH.addButton({ { 0 },{ 0 }, MIDDLE, 0, 0, ARFL.findTextureMemory("Lower Volume Text"),{}, lowerVolume, true,{ 155, 155, 155, 255 }, true, true, ARFL.findTextureMemory("Textbox") }, pause_screen_container_id, 2));
+	pause_screen_buttons.push_back(UIH.addButton({ { 0 },{ 0 }, MIDDLE, 0, 0, ARFL.findTextureMemory("Raise Volume Text"),{}, raiseVolume, true,{ 155, 155, 155, 255 }, true, true, ARFL.findTextureMemory("Textbox") }, pause_screen_container_id, 3));
+	pause_screen_volume_id = UIH.addText({ { 0 },{ 0 }, MIDDLE, 0, 0, ARFL.findTextureMemory("Volume Text"), false,{ 155, 155, 155, 255 }, true }, pause_screen_container_id, 4, false);
 	std::get<3>(inv_buttons[0]) = std::get<0>(inv_quants[0]);
 	std::get<3>(inv_buttons[1]) = std::get<0>(inv_quants[1]);
 
@@ -285,6 +358,8 @@ void Player::setupPlayer(Player& player, int money, int health, int path, int pr
 	old_dt = SDL_GetPerformanceCounter();
 
 	SARFL_globals::gameHandler.getInventorySaveData(*this);
+	ImageX = spawnX;
+	ImageY = spawnY;
 }
 
 void Player::updatePlayer() {
@@ -330,12 +405,41 @@ void Player::updatePlayer() {
 							coyoteTimer = coyoteMax;
 							if (VelocityY < 0) VelocityY = 0;
 						}
+						if (e.key.scancode == SDL_SCANCODE_ESCAPE) {
+							if (SARFL_globals::paused == false && !inventoryToggled && !sellMode) {
+								SARFL_globals::paused = true;
+								CanMove = false;
+								CanJump = false;
+							}
+							else if (inventoryToggled && sellMode) {
+								if (!inv_button_state) {
+									inventoryToggled = false;
+									inv_button_state = true;
+									shopkeeper.doneSelling();
+									sellMode = false;
+								}
+							}
+						}
+					}
+					if (e.type == SDL_EVENT_GAMEPAD_BUTTON_UP) {
+						if (e.gbutton.button == SDL_GAMEPAD_BUTTON_BACK) {
+							inv_button_state = false;
+						}
 					}
 					if (e.type == SDL_EVENT_MOUSE_BUTTON_UP) {
 						UIH.resetButtonStates();
 						itemHandler.MouseLifted();
 						shopkeeper.resetMouse();
 					}
+				}
+
+				if (SARFL_globals::paused) {
+					ARFL.addContainerToRenderList(pause_screen_container_id, MIDDLE, true, false);
+					CanMove = false;
+					CanJump = false;
+				}
+				else {
+					ARFL.addContainerToRenderList(pause_screen_container_id, MIDDLE, false, true);
 				}
 
 				if (!SARFL_globals::gameHandler.levelLoading) {
@@ -346,6 +450,37 @@ void Player::updatePlayer() {
 					const float deadzone = 0.9f;
 
 					if (SCore.keyDown(SDL_SCANCODE_W) && CanJump) {
+						if (VelocityY > maxVelY || coyoteTimer < coyoteMax) {
+							if (!Jumping && VelocityY == 0 || coyoteTimer < coyoteMax && !jumpInitiated && !jump_state) {
+								jump_state = true;
+								jumpInitiated = true;
+								Jumping = true;
+								SH.playSFX(2, 0.35f * SARFL_globals::volumeMultiplier);
+								VelocityY = -JumpPower;
+								MaxFrames = 1;
+								FRAME_HEIGHT = 200;
+								FRAME_WIDTH = 100;
+								FRAME_DELAY = 4.0f;
+								currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+							}
+							else if (Jumping && VelocityY < 0 && jumpInitiated && jump_state || coyote_state) {
+								Jumping = true;
+								VelocityY -= JumpPower;
+								MaxFrames = 1;
+								FRAME_HEIGHT = 200;
+								FRAME_WIDTH = 100;
+								FRAME_DELAY = 4.0f;
+								currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
+							}
+
+						}
+						else {
+							jump_state = false;
+							CanJump = false;
+						}
+					}
+
+					if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH)) {
 						if (VelocityY > maxVelY || coyoteTimer < coyoteMax) {
 							if (!Jumping && VelocityY == 0 || coyoteTimer < coyoteMax && !jumpInitiated && !jump_state) {
 								jump_state = true;
@@ -376,43 +511,12 @@ void Player::updatePlayer() {
 						}
 					}
 
-					if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_SOUTH)) {
-						if (VelocityY > maxVelY) {
-							if (!Jumping && VelocityY == 0) {
-								Jumping = true;
-								SH.playSFX(2, 0.35f);
-								VelocityY -= JumpPower;
-								MaxFrames = 1;
-								CurrentFrame = 0;
-								FRAME_HEIGHT = 200;
-								FRAME_WIDTH = 100;
-								FRAME_DELAY = 4.0f;
-								currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
-							}
-							else if (Jumping && VelocityY < 0) {
-								Jumping = true;
-								VelocityY -= JumpPower;
-								MaxFrames = 1;
-								FRAME_HEIGHT = 200;
-								FRAME_WIDTH = 100;
-								FRAME_DELAY = 4.0f;
-								currentLoadedSurface = flipped ? ARFL.findTextureMemory("JumpF") : ARFL.findTextureMemory("JumpN");
-								if (CurrentFrame >= 1) {
-									CurrentFrame = 0;
-								}
-							}
-						}
-						else {
-							CanJump = false;
-						}
-					}
-
 					if (leftClick && inventoryToggled) {
 						for (auto& inv_button : inv_buttons)
 							UIH.handleButtonClick(MouseX.value(), MouseY.value(), std::get<0>(inv_button));
 					}
 
-					if (rightClick && !Attacking && !inventoryToggled && !alreadyAirAttacked && attackCooldown <= 0) {
+					if (rightClick && !Attacking && !inventoryToggled && !alreadyAirAttacked && attackCooldown <= 0 && !SARFL_globals::paused) {
 						CanMove = false;
 						CanJump = false;
 						CurrentFrame = 0;
@@ -439,13 +543,26 @@ void Player::updatePlayer() {
 						}
 					}
 
+					if (SARFL_globals::paused == true && leftClick) {
+						for (int button : pause_screen_buttons) {
+							UIH.handleButtonClick(MouseX.value(), MouseY.value(), button);
+						}
+					}
+
 					if (SCore.keyDown(SDL_SCANCODE_I) && inventoryTogglable) {
 						if (!inv_button_state) {
 							inventoryToggled = !inventoryToggled;
 							inv_button_state = true;
 						}
 					}
-					else if (SCore.keyDown(SDL_SCANCODE_I) && !inventoryTogglable && sellMode) {
+
+					if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_BACK) && inventoryTogglable) {
+						if (!inv_button_state) {
+							inventoryToggled = !inventoryToggled;
+							inv_button_state = true;
+						}
+					}
+					else if (gamepad && SDL_GetGamepadButton(gamepad, SDL_GAMEPAD_BUTTON_BACK) && inventoryTogglable) {
 						if (!inv_button_state) {
 							inventoryToggled = false;
 							inv_button_state = true;
@@ -453,6 +570,7 @@ void Player::updatePlayer() {
 							sellMode = false;
 						}
 					}
+
 					if (SCore.keyDown(SDL_SCANCODE_A) && CanMove && !Attacking) {
 						if (!Jumping && !Falling) {
 							currentLoadedSurface = ARFL.findTextureMemory("WalkF");
@@ -533,10 +651,6 @@ void Player::updatePlayer() {
 					if (SARFL_globals::gameHandler.DEBUG_COLLISION) {
 						ARFL.addFRectToRenderList({ MouseX.value(), MouseY.value(), 10, 10}, {255, 255, 255, 255}, TOP);
 					}
-
-				}
-				if (SCore.keyDown(SDL_SCANCODE_ESCAPE)) {
-					quit = true;
 				}
 		#pragma endregion
 
@@ -967,7 +1081,7 @@ void Player::updatePlayer() {
 				}
 				SARFL_globals::gameHandler.GameUpdate(darkmatter, *this);
 				SARFL_globals::gameHandler.MainDraw(currentLoadedSurface, srcRect, destRect, SecondarySrc, ARFL.findTextureMemory("moneyTexture"), TextRect, TextRect, ARFL.findTextureMemory("TinCoin"), CIRect);
-				SARFL_globals::gameHandler.CheckForEnemyHit(DetectionBox, flipped, mainPlayer);
+				if (!SARFL_globals::paused) SARFL_globals::gameHandler.CheckForEnemyHit(DetectionBox, flipped, mainPlayer);
 				if (PlayerHealth <= 0) {
 					quit = true;
 				}

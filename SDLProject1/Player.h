@@ -24,7 +24,7 @@ public:
 	bool CanMove = true;
 	bool CanJump = true;
 	void updatePlayer();
-	void setupPlayer(Player& player, int money, int health, int path, int progress);
+	void setupPlayer(Player& player, int money, int health, int path, int progress, float spawnX, float spawnY);
 	void cleansePlayer();
 	void ActivateKnockback(int x, int y);
 	void adjustMoney();
@@ -42,6 +42,8 @@ public:
 	void openInventoryinSellMode();
 	void freezePlayerInput();
 	void unfreezePlayerInput();
+	void freezePlayerMovement();
+	void unfreezePlayerMovement();
 	bool inventoryToggled = false;
 };
 #endif

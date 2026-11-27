@@ -118,6 +118,7 @@ struct s_button {
 	SDL_Color backgroundColor = {};
 	bool render = true;
 	bool text = false;
+	SDL_Texture* backgroundImage = nullptr;
 
 	bool press_state = false;
 };
@@ -154,6 +155,8 @@ namespace SARFL_globals {
 	// delete my code, replace it with your own variables!
 	// declare gameHandler as extern here to avoid circular include problems
 	extern GameHandler gameHandler;
+	inline float volumeMultiplier = 1.0f;
+	inline bool paused = false;
 }
 
 // a UI "engine" that can be used for UI elements

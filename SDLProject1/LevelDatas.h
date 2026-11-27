@@ -28,7 +28,7 @@ struct LevelData {
 };
 
 inline const LevelData l1_1{ {"backTC", {0, 0, 640, 480}}, { "foreTC", {0, 0, 640, 480} }, { { 1, 1 }, {"Death Stalker", "Death Stalker"}, {10, 10}, {10, 10} }, {}, 2 , 20, true };
-inline const LevelData l1_2{ {"back1-2", {0, 0, 2432, 768}}, { "fore1-2", {0, 0, 2432, 768} }, {{2, 2}, {"Rockapiller", "Rockapiller"}, {5, 5}, {3, 3}}, {{1, 0}}, 2, 20, true };
+inline const LevelData l1_2{ {"backTC", {0, 0, 2432, 768}}, { "fore1-2", {0, 0, 2432, 768} }, {{2, 2, 2}, {"Rockapiller", "Rockapiller", "Rockapiller"},{5, 5, 5},{3, 3 ,3}},{{1, 0}}, 2, 20, true};
 inline const LevelData l2_2{ {"backTC", {0, 0, 640, 480}}, { "foreTC", {0, 0, 640, 480} }, {}, {{1, 0}}, 2, 10, true };
 inline const LevelData l1_3{ {"back1-3", {0, 128, 640, 832}}, { "fore1-3", {0, 206, 640, 832} }, {}, {{1, 0}}, 2, 40, false };
 inline const LevelData l2_3{ {"backTC", {0, 0, 640, 480}}, { "fore1-2", {0, 0, 2432, 768} }, {}, {}, 2, 10, true};
