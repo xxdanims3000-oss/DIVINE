@@ -157,6 +157,7 @@
   <ItemGroup>
     <ClInclude Include="darkMatter.h" />
     <ClInclude Include="Item.h" />
+    <ClInclude Include="resource1.h" />
     <ClInclude Include="sarfl.h" />
     <ClInclude Include="GameHandler.h" />
     <ClInclude Include="HandleCarrot.h" />
@@ -172,6 +173,12 @@
   </ItemGroup>
   <ItemGroup>
     <Text Include="TODO.txt" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Icon.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <Image Include="..\..\..\..\converted_png.ico" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
