@@ -1681,6 +1681,7 @@ void sarfl_core::gameUpdate() {
 		shopkeeper.handleClick(MouseX.value(), MouseY.value());
 	}
 
+	SH.handleMusic();
 	itemHandler.handleHover(MouseX.value(), MouseY.value());
 	SARFL_globals::gameHandler.playergame.updatePlayer();
 }

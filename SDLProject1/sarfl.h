@@ -398,12 +398,14 @@ class sarfl_arfl {
 
 class sarfl_SoundHandler {
 public:
+	bool music_playing = false;
 	// just so we have a singleton
 	static sarfl_SoundHandler& Instance() {
 		static sarfl_SoundHandler instance;
 		return instance;
 	}
 	// grabs the necessary sound effect and plays it
+	void handleMusic();
 	void playSFX(int audioID, float gain);
 	// setup all SFX
 	void setup();

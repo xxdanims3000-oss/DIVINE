@@ -410,7 +410,11 @@ int sarfl_uihandler::addText(s_text temp_text, int container_id, int wanted_pos_
 
 #pragma region SOUND HANDLER
 std::vector<MIX_Track*> tracks;
+MIX_Track* music;
 std::map<int, MIX_Audio*> audios;
+std::map<int, MIX_Audio*> songs;
+float music_cooldown = 6.0f;
+float music_cooldown_timer = 0.0f;
 
 void sarfl_SoundHandler::setup() {
 	// use the audios map to add your sounds, giving each a unique ID
@@ -422,6 +426,28 @@ void sarfl_SoundHandler::setup() {
 	audios.insert({ 6, MIX_LoadAudio(mixer, "assets/audio/sounds/OreCrumble.ogg", false) });
 	audios.insert({ 7, MIX_LoadAudio(mixer, "assets/audio/sounds/CoinPickUp.ogg", false) });
 	audios.insert({ 8, MIX_LoadAudio(mixer, "assets/audio/sounds/DSSA1.ogg", false) });
+	songs.insert({ 1, MIX_LoadAudio(mixer, "assets/audio/music/DIVINE 1 - Ominous Machine.ogg", false) });
+}
+
+void playMusic(int musicID, float gain) {
+	MIX_Track* track = MIX_CreateTrack(mixer);
+	MIX_SetTrackAudio(track, songs[musicID]);
+	MIX_SetTrackGain(track, gain);
+	MIX_PlayTrack(track, 0);
+	music = track;
+}
+
+void sarfl_SoundHandler::handleMusic() {
+	if (!music_playing) {
+		if (music_cooldown_timer >= music_cooldown) {
+			music_playing = true;
+			int musicID = SARFL_tools::generateRand(0, songs.size());
+			playMusic(musicID, 1.0f * SARFL_globals::volumeMultiplier);
+		}
+		else {
+			music_cooldown_timer += delta_time;
+		}
+	}
 }
 
 void sarfl_SoundHandler::playSFX(int audioID, float gain) {
@@ -437,10 +463,15 @@ void sarfl_SoundHandler::updateTracks() {
 		MIX_Track* t = tracks[i];
 		if (!MIX_TrackPlaying(t)) {
 			MIX_DestroyTrack(t);
-			tracks.erase(tracks.begin() + i); // safe: we advance i only when we don't erase
+			tracks.erase(tracks.begin() + i);
 		} else {
 			++i;
 		}
+	}
+	if (!MIX_TrackPlaying(music)) {
+		MIX_DestroyTrack(music);
+		music = nullptr;
+		music_playing = false;
 	}
 }
 
@@ -454,6 +485,12 @@ void sarfl_SoundHandler::close() {
 		MIX_DestroyTrack(track);
 	}
 	tracks.clear();
+
+	if (music_playing && music) {
+		MIX_DestroyTrack(music);
+		music = nullptr;
+		music_playing = false;
+	}
 }
 #pragma endregion
 
