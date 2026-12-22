@@ -1,2 +1,2 @@
-CrystalBundle
-5
+Healing Essence
+1

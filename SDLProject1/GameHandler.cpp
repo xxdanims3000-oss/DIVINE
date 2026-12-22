@@ -413,12 +413,18 @@ void GameHandler::cleanValues() {
 
 void setMaps() {
 	s_item crystalBundle;
-	crystalBundle.sprite = ARFL.findTextureMemory("CrystalBundle");
+	crystalBundle.sprite = ARFL.findTextureMemory("Crystal Bundle");
 	crystalBundle.dest = { 0, 0, 25, 25 };
 	crystalBundle.price = 20;
 	crystalBundle.src = { 0 };
+	s_item healingEssence;
+	healingEssence.sprite = ARFL.findTextureMemory("Crystal Bundle");
+	healingEssence.dest = { 0, 0, 25, 25 };
+	healingEssence.price = 20;
+	healingEssence.src = { 0 };
 	decoration_index.insert({ 1, {ARFL.findTextureMemory("Crystal1"), ARFL.findTextureMemory("Crystal1Broken"), true, crystalBundle, 1, 64, 64, 0, 0, 1, 0, 66 } });
 	item_index.insert({ "CrystalBundle", crystalBundle });
+	item_index.insert({ "Healing Essence", healingEssence });
 }
 
 void allocateTextureMemoryOnStart() {
@@ -428,11 +434,13 @@ void allocateTextureMemoryOnStart() {
 	ARFL.allocateTextureMemory("Vignette3", "assets/Foregrounds/Vignette_intensity_3.png");
 	ARFL.allocateTextureMemory("Crystal1", "assets/decoration/open/Crystal1.png");
 	ARFL.allocateTextureMemory("Crystal1Broken", "assets/decoration/open/breakables/Crystal1_Broken.png");
-	ARFL.allocateTextureMemory("CrystalBundle", "assets/Items/crystal_bundle.png");
+	ARFL.allocateTextureMemory("CrystalBundle", "assets/Items/Collectables/crystal_bundle.png");
 	ARFL.allocateTextureMemory("Tinore", "assets/decoration/TinOre.png");
-	ARFL.allocateTextureMemory("TinCoin", "assets/Items/TinCoin.png");
+	ARFL.allocateTextureMemory("TinCoin", "assets/Items/Collectables/TinCoin.png");
+	ARFL.allocateTextureMemory("Healing Essence", "assets/Items/Interactables/Healing_Essence.png");
 	ARFL.allocateTextureMemory("SecondaryHB", "assets/UI/HealthBarSecondary.png");
 	ARFL.allocateTextureMemory("Textbox", "assets/UI/TextBox.png");
+	ARFL.allocateTextureMemory("Textbox Long", "assets/UI/TextBox_Long.png");
 	SDL_SetTextureBlendMode(ARFL.findTextureMemory("Textbox"), SDL_BLENDMODE_BLEND);
 	#pragma endregion
 

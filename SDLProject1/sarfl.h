@@ -82,6 +82,13 @@ enum ui_state {
 	CLOSED
 };
 
+enum text_bg {
+	BG_LONG,
+	BG_SQUARE,
+	BG_TALL,
+	BG_NONE
+};
+
 // create different structs that define what that UI element needs
 struct s_container {
 	SDL_FRect src = {};
@@ -118,7 +125,9 @@ struct s_button {
 	SDL_Color backgroundColor = {};
 	bool render = true;
 	bool text = false;
-	SDL_Texture* backgroundImage = nullptr;
+	text_bg background = BG_NONE;
+	float bg_x_offset = 0.0f;
+	float bg_y_offset = 0.0f;
 
 	bool press_state = false;
 };

@@ -139,8 +139,8 @@ void Shopkeeper::setupShop() {
 	containerDest.x = SCREENWIDTH / 4 - 100;
 	containerDest.y = SCREENHEIGHT / 2;
 	dialogue_container_id = UIH.addContainer({ 0 }, containerDest, { {{containerDest.x + 4.0f, containerDest.y + 6, containerDest.w - 2.0f, containerDest.h - 27.0f}, TEXT}, {{containerDest.x + 4.0f, containerDest.y + containerDest.h - 2.0f, 102.0f, 25.0f}, BUTTON}, { { containerDest.x + 106.0f, containerDest.y + containerDest.h - 2.0f, 102.0f, 25.0f }, BUTTON } }, "SecondaryHB", NONE, true);
-	sellButton = UIH.addButton({ {0}, {0}, MIDDLE, dialogue_container_id, 0, SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Sell", strlen("Sell"), {255, 255, 255})), {}, [this]() { this->Sell(); } , true, {0, 0, 0}, false, true }, dialogue_container_id, 1);
-	continueButton = UIH.addButton({ {0}, {0}, MIDDLE, dialogue_container_id, 0, SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Continue", strlen("Continue"), {255, 255, 255})), {}, [this]() { this->Continue(); }, true, {0, 0, 0}, false, true }, dialogue_container_id, 2);
+	sellButton = UIH.addButton({ {0}, {0}, MIDDLE, dialogue_container_id, 0, SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Sell", strlen("Sell"), {255, 255, 255})), {}, [this]() { this->Sell(); } , false, {0, 0, 0}, false, true, BG_LONG, 0.0f, -10.0f }, dialogue_container_id, 1);
+	continueButton = UIH.addButton({ {0}, {0}, MIDDLE, dialogue_container_id, 0, SDL_CreateTextureFromSurface(renderer, TTF_RenderText_Blended(font, "Continue", strlen("Continue"), {255, 255, 255})), {}, [this]() { this->Continue(); }, false, {0, 0, 0}, false, true, BG_LONG, 0.0f, -10.0f }, dialogue_container_id, 2);
 	ARFL.allocateTextureMemory("Shopkeeper dialogue", "", nullptr);
 	ARFL.allocateTextureMemory("Shopkeeper", "assets/NPCs/Gimp/Gimp-Design.png");
 	dialogue_text_id = UIH.addText({ {0}, {0}, MIDDLE, 0, 0, ARFL.findTextureMemory("Shopkeeper dialogue"), false, {}, true }, dialogue_container_id, 0, false);

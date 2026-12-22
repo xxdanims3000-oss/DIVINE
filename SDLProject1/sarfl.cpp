@@ -144,8 +144,32 @@ void sarfl_arfl::renderAll() {
 							SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 						}
 				}
-				if (button.backgroundImage) {
-					SDL_RenderTexture(renderer, button.backgroundImage, NULL, &b_display_dest);
+				if (button.background != BG_NONE) {
+					SDL_Texture* bgText = nullptr;
+					SDL_FRect bgDest = {};
+					float scale = 1.0f;
+					float buttonArea = button.dest.w * button.dest.h;
+					switch (button.background) {
+						case BG_LONG:
+							scale = buttonArea / 20000; // The long textbox is 200 x 100, so 20000 is the area.
+							bgText = ARFL.findTextureMemory("Textbox Long");
+							scale = std::ceil(scale * 2.0f) * 0.5f;
+							bgDest.x = b_text_dest.x + button.bg_x_offset;
+							bgDest.y = b_text_dest.y + button.bg_y_offset;
+							bgDest.w = (200 * scale) * container.first->size_multiplier;
+							bgDest.h = (100 * scale) * container.first->size_multiplier;
+							break;
+						case BG_SQUARE:
+							scale = buttonArea / 2500; // The square textbox is 50 x 50, so 2500 is the area.
+							bgText = ARFL.findTextureMemory("Textbox");
+							scale = std::ceil(scale * 2.0f) * 0.5f;
+							bgDest.x = b_text_dest.x + button.bg_x_offset;
+							bgDest.y = b_text_dest.y + button.bg_y_offset;
+							bgDest.w = 50 * scale;
+							bgDest.h = 50 * scale;
+							break;
+					}
+					SDL_RenderTexture(renderer, bgText, NULL, &bgDest);
 				}
 				SDL_RenderTexture(renderer, button.t_text, b_src, &b_text_dest);
 			}
